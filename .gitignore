@@ -48,3 +48,6 @@ zig-pkg
 rust/target/
 # Evidence from scripts/stress-suite flake hunts.
 stress-runs/
+
+# session handoff docs (skill: handoff)
+HANDOFF*

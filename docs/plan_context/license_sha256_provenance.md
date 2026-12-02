@@ -34,6 +34,55 @@ unit suites passed on 2026-12-02 under Node 24 from its locked nixpkgs. They
 cover mismatch refusals, mint-once and certificate replay, revoked or refunded
 root payments, refresh and bundle recovery. sigil did not rerun them.
 
+## Attachment and activation replay (2026-12-02)
+
+Commerce `b3e1989` sends `license.sigil` as a Base64 attachment. The mail
+body contains import instructions. Folding lines in the Base64 transfer
+representation preserves the attached file bytes. Validate and BeamFlix
+import raw envelope bytes and store those bytes after admission. Validate GUI
+uses the Validate core for admission. RotShield's pending core import also
+persists the supplied bytes. The app-side findings come from source review of
+the import paths. Qualification of complete app activation and offline bundle
+import remains open.
+
+The online Worker route `POST /activate` receives the raw envelope as the
+JSON `license` string. The offline `POST /renewal` path takes a canonical
+JSON request with the envelope encoded in printable-binary. It checks that
+re-encoding the decoded bytes reproduces the field exactly. Inserting ASCII
+whitespace or a non-breaking space in that field fails the check. The outer
+encoding preserves the original bytes when the request is unchanged. It also
+faithfully preserves any edits made to the inner file before encoding.
+
+The isolated replay used Commerce's Worker handler with an in-memory ledger,
+fresh test keys and a synthetic paid Validate entitlement. It used the local
+Nix-built Sigil CLI to independently verify the same inner envelopes. The
+attachment's Base64 was split every 76 characters and joined with CRLF before
+decoding. The transformed files were checked against the same minted hash and
+the same machine. For each Sigil acceptance, the verified payload matched the
+intact control byte for byte.
+
+| Input | Sigil verify | Worker response |
+| --- | --- | --- |
+| Attachment saved after Base64 folding | 0 | `/activate` 200, certificate binds the original minted hash |
+| Raw envelope pretty-printed or fields reordered | 0 | `/activate` 403 `license_not_current` |
+| ASCII space appended inside the raw envelope's `data` string | 0 | `/activate` 403 `license_not_authentic` |
+| Non-breaking space appended inside the raw envelope's `data` string | 65 | `/activate` 400 `license_malformed` |
+| Canonical offline activation request containing the intact envelope | Same envelope | `/renewal` 200, byte-identical certificate after decoding |
+| Canonical offline request containing a pretty-printed inner envelope | 0 | `/renewal` 403 `license_not_current` |
+| Newline before the outer JSON object | Same inner envelope | `/renewal` 400 `request_not_canonical` |
+| ASCII space, newline, or non-breaking space inside the outer encoded `license` field | Rejected before verification | `/renewal` 400 `request_malformed` |
+
+Only the two intact requests reached device admission. They produced one
+certificate mint. This replay exercised the Worker with the in-memory adapter.
+The Durable Object adapter and the larger HASH1 matrix remain open.
+
+Normal delivery can preserve the minted identity with the current attachment
+format. A customer who changes the attached file needs the original bytes
+again. The owner decision is whether to handle recovery by resending the stored
+attachment or allow activation to resolve the grant from verified content and
+return the stored envelope with its certificate. The latter would require the
+app to adopt the returned license and certificate together.
+
 ## Open, tracked by commerce as HASH1
 
 - An independently checked equivalent-envelope matrix (noise, reordering,
