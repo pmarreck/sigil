@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# stress-suite RUNS JOBS OUTDIR -- COMMAND [ARGS...]
+#
+# Runs COMMAND RUNS times, at most JOBS at once, to hunt an intermittent
+# failure. Each run's combined output goes to OUTDIR/run-N.log and its exit
+# status to OUTDIR/run-N.rc. At the end it prints how many runs failed and,
+# for each failed run, its FAIL lines, so the evidence survives the session.
+# Exits 1 if any run failed, 0 if every run passed.
+#
+# Example (from the dev shell):
+#   SIGIL_BIN=.nix-out/rust-cli-on-rust/bin/sigil \
+#     scripts/stress-suite 30 3 stress-runs/test_cli -- bash tests/cli/test_cli
+#
+# OUTDIR must not exist yet, so an earlier hunt's evidence is never mixed in
+# or overwritten.
+#
+# Per Mecha conventions: `set -u` only.
+set -u
+
+usage() {
+	echo "usage: stress-suite RUNS JOBS OUTDIR -- COMMAND [ARGS...]" >&2
+	exit 64
+}
+
+[[ $# -ge 5 && "$4" == "--" ]] || usage
+runs=$1
+jobs=$2
+out=$3
+shift 4
+[[ $runs =~ ^[1-9][0-9]*$ && $jobs =~ ^[1-9][0-9]*$ ]] || usage
+if [[ -e "$out" ]]; then
+	echo "stress-suite: $out already exists; choose a new directory" >&2
+	exit 73
+fi
+mkdir -p "$out" || exit 73
+
+running=0
+for ((i = 1; i <= runs; i++)); do
+	if ((running >= jobs)); then
+		wait -n
+		running=$((running - 1))
+	fi
+	(
+		"$@" >"$out/run-$i.log" 2>&1
+		echo $? >"$out/run-$i.rc"
+	) &
+	running=$((running + 1))
+done
+wait
+
+failed=0
+for ((i = 1; i <= runs; i++)); do
+	rc=""
+	[[ -f "$out/run-$i.rc" ]] && rc=$(<"$out/run-$i.rc")
+	if [[ $rc != 0 ]]; then
+		failed=$((failed + 1))
+		echo "run $i: exit ${rc:-none}"
+		lines=$(grep -a 'FAIL' "$out/run-$i.log") || lines="    (no FAIL line; see $out/run-$i.log)"
+		sed 's/\x1b\[[0-9;]*m//g; s/^/    /' <<<"$lines"
+	fi
+done
+echo "$failed of $runs runs failed ($out)"
+((failed == 0))

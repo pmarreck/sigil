@@ -46,3 +46,5 @@ zig-pkg
 
 # Cargo build cache for the Rust port
 rust/target/
+# Evidence from scripts/stress-suite flake hunts.
+stress-runs/
