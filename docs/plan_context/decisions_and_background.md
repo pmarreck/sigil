@@ -176,8 +176,9 @@ deterministic test signature as OpenSSL, accepted OpenSSL's randomized
 signature, and refused an edited message. Node 24.18.1 Web Crypto imported
 OpenSSL's seed-only PKCS#8 (54 bytes) and SPKI and verified signatures in both
 directions. Node labels its API experimental. Cloudflare documents
-ML-DSA-87 under `webcrypto_modern_algorithms`. The Commerce pin predates
-that feature and real Worker import, signing, and verification remain open.
+ML-DSA-87 under `webcrypto_modern_algorithms`. See the runtime evidence
+below for the pinned checkout, the newer reported runs, and the separate
+qualification still needed for actual issuance.
 
 Initial qualification target: ML-DSA-87 with an explicit production
 provider and OpenSSL as an interoperability oracle. A smoke test gives
@@ -205,3 +206,62 @@ generation uses fresh randomness.
 - [NIST ACVP vectors](https://github.com/usnistgov/ACVP-Server/tree/master/gen-val/json-files)
 - [Wycheproof ML-DSA vectors](https://github.com/C2SP/wycheproof/blob/main/doc/mldsa.md)
 
+### Portable signer, Worker issuance, and offline ceremony (2026-12-05)
+
+The signing core must build to a portable Wasm module. Keep HTTP, key
+loading, and the host CSPRNG in adapters. The guest should receive bounded
+message bytes and per-signature randomness explicitly. Qualify key and
+scratch lifetime, memory bounds, and failure handling before selecting a
+production artifact. Native Web Crypto supplies another interoperability
+check.
+
+**Reproduced in Sigil.** Zig 0.16.0 built a 202,851-byte
+`wasm32-freestanding` capability probe. The portable C implementation in
+mldsa-native v2.1.0 (`c9999d77599a`) built a 164,472-byte Wasm probe.
+Both modules had zero Wasm imports. Node 24.18.0 and workerd 2026-05-18
+at compatibility date 2026-05-25 each ran both compiled signing modules.
+A synthetic seed, explicit synthetic signing randomness, and one message
+produced the same 4,627-byte signature as OpenSSL. OpenSSL accepted the
+signatures and rejected them with an edited message or wrong public key.
+The probes used fixed-size buffers and exercised overflow refusal in Node.
+These one-vector results establish portability and leave provider selection
+and the production signer interface open.
+
+**Reported by the portable Wasm investigation.** Wrangler 4.129.0 and
+workerd 2026-09-03 passed Commerce's existing deployment-config and
+SQLite ledger smoke test in that run. A separate workerd 2026-12-03 probe
+loaded a small Wasm module and exercised native ML-DSA-87 signing,
+PKCS#8/SPKI reimport, and tamper refusal with the modern algorithms flag.
+The Commerce checkout at `b3e1989` resolves Wrangler 4.93.0 and workerd
+2026-05-18 here. Establish the intended lock, compatibility date, and
+flags when qualifying the issuance test, then use the same settings on
+staging.
+
+**Commerce acceptance.** Sigil owns the candidate signing interface and
+offline verifier. Commerce owns the Worker adapter and HTTP rehearsal.
+Start with the local SQLite Durable Object rehearsal or the equivalent
+Wrangler bundle. Exercise the intended HTTP issuance
+entry point using the candidate signer module, synthetic role credentials,
+and loopback substitutes for outbound services. Sigil's independent offline
+verifier must accept the exact returned bytes under the intended profile
+and role key and refuse edited content or a wrong key. Repeat issuance must
+return the stored envelope byte for byte even with a signer that draws fresh
+randomness. Confirm staging with synthetic keys before production.
+
+**Ceremony acceptance.** Sigil owns the synthetic rehearsal. The owner
+handles real key generation and custody at the attended ceremony.
+Rehearse encrypted seed-only custody using
+versioned Argon2id and XChaCha20-Poly1305 sealing. Exercise printed QR/PDF
+readback, text and digital fallback, incorrect recovery secrets, and
+corrupted backup refusal. Test a separate, machine-generated 256-bit
+recovery secret kept physically apart from the backup. Compare the
+recovered key's full, algorithm-aware SPKI fingerprint with the original
+and independently verify its signature. Exact signature equality belongs
+to tests with fixed signing randomness. Record the qualified commit and
+commands for the attended offline ceremony, and identify remaining
+provider and role decisions before any real secret handling.
+
+- [Cloudflare Wasm modules](https://developers.cloudflare.com/workers/runtime-apis/webassembly/javascript/)
+- [Cloudflare local Worker execution](https://developers.cloudflare.com/workers/local-development/)
+- [RFC 9881 seed-only private-key encoding](https://www.rfc-editor.org/rfc/rfc9881.html#section-6)
+- [RFC 9106 Argon2](https://www.rfc-editor.org/rfc/rfc9106.html)
