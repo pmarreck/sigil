@@ -145,3 +145,63 @@ beta's separate, short-lived trust decision with its existing owner approvals.
 - [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)
 - [Composite ML-DSA security analysis](https://www.rfc-editor.org/rfc/rfc10073.html#section-9.2)
 
+### Pre-issuance candidate and implementation assurance (2026-12-05)
+
+The owner confirmed that no production keys or certificates have been
+issued. A pre-issuance cutover can start with a single production
+signature profile. Existing test vectors and consumers still need a
+coordinated update. A future compromise recovery path is a separate design
+question from this initial cutover.
+
+ML-DSA-87 and SLH-DSA-SHAKE-256s are both NIST Category 5. Their standards
+were published on the same date. SLH-DSA uses hash-based assumptions and
+provides a useful comparison to lattice-based ML-DSA. With a synthetic beta
+payload and the existing Commerce encoders, the isolated probe measured:
+
+| Signature | Raw signature | License envelope | Online activation body | Offline renewal request |
+| --- | ---: | ---: | ---: | ---: |
+| ML-DSA-87 | 4,627 B | 8,986 B | 9,089 B | 16,859 B |
+| SLH-DSA-SHAKE-256s | 29,792 B | 55,726 B | 55,829 B | 104,640 B |
+
+Both signatures verified in OpenSSL 3.6.3 and failed after a one-byte
+message edit. Commerce's offline parser accepted the ML-DSA-87 request and
+refused the SLH-DSA request at its 65,536-byte limit. These are sample
+sizes, and the probe exercised the transport parser only. Production
+qualification must cover the maximum signed payload and activation plus
+certificate handling through each consumer.
+
+Two additional interoperability checks used synthetic keys. Pinned Zig
+0.16.0 on Linux amd64 musl derived the same ML-DSA-87 public key and
+deterministic test signature as OpenSSL, accepted OpenSSL's randomized
+signature, and refused an edited message. Node 24.18.1 Web Crypto imported
+OpenSSL's seed-only PKCS#8 (54 bytes) and SPKI and verified signatures in both
+directions. Node labels its API experimental. Cloudflare documents
+ML-DSA-87 under `webcrypto_modern_algorithms`. The Commerce pin predates
+that feature and real Worker import, signing, and verification remain open.
+
+Initial qualification target: ML-DSA-87 with an explicit production
+provider and OpenSSL as an interoperability oracle. A smoke test gives
+initial Zig compatibility evidence. It gives no measurement of timing
+leakage and covers one native target. Qualify the portable
+`mldsa-native` backend alongside Zig. Its maintainers publish the scope
+of the C safety checks and assembly proofs. Verify the specific build
+configuration, including compiler behavior and whether a verifier-only
+archive excludes all signing code. Keep real private keys with an
+independently reviewed provider until the signing code and compiled
+targets have side-channel evidence.
+
+Drive acceptance with published ACVP and Wycheproof vectors, independent
+differentials, native target execution, wrong-profile and wrong-key
+refusals, and a test-key-only ceremony and restore. Retain compact
+seed-only custody if its format and the actual Worker interoperate.
+Verify repeated issuance returns the stored envelope even when signature
+generation uses fresh randomness.
+
+- [NIST FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)
+- [NIST FIPS 205](https://csrc.nist.gov/pubs/fips/205/final)
+- [RFC 9881 key formats](https://www.rfc-editor.org/rfc/rfc9881.html#section-6)
+- [Cloudflare Workers Web Crypto](https://developers.cloudflare.com/workers/runtime-apis/web-crypto/#modern-algorithms)
+- [mldsa-native proof scope](https://github.com/pq-code-package/mldsa-native/blob/main/SOUNDNESS.md)
+- [NIST ACVP vectors](https://github.com/usnistgov/ACVP-Server/tree/master/gen-val/json-files)
+- [Wycheproof ML-DSA vectors](https://github.com/C2SP/wycheproof/blob/main/doc/mldsa.md)
+

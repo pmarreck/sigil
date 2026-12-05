@@ -21,7 +21,7 @@ Background and settled decisions: docs/plan_context/decisions_and_background.md.
 ### Self-update signing boundary (Einstein request, 2026-08-27 01:50)
 
 - [ ] Before sigil signs release artifacts (orchestrator backlog 1111): one threat model covering canonical encoding, domain separation, key zeroization, rollback and downgrade, nonce and replay, malicious certificates, verifier-only deployments, recovery, rotation and revocation. Back it with published vectors, mutation, property and fuzz tests, independent oracles and an MFIC review. Parts exist (docs/DESIGN.md domain separation and versioning, docs/UPDATE_SIGNING_CONTRACT_V1.md anti-rollback and equivocation, the update vectors); no consolidated model or mutation run does.
-- [ ] Evaluate and rehearse a cryptographic trust-profile replacement before long-lived offline license issuance or production update trust. Assess standardized ML-DSA and an AND hybrid, an independent recovery channel, downgrade refusal and grant and certificate reissue (context: docs/plan_context/decisions_and_background.md).
+- [ ] Qualify ML-DSA-87 for a pre-issuance cutover. No production keys or certificates exist. Compare Zig and mldsa-native, exercise independent vectors and native targets, and rehearse the pinned Worker, custody and offline activation before choosing a production provider (context: docs/plan_context/decisions_and_background.md).
 
 ### LEAD: all-build core licensing contract (Peter directive 2026-09-17 12:27 EDT)
 
