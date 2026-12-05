@@ -18,7 +18,7 @@ ZIG_OUT="${MECHA_POLICY_ZIG_OUT:-$REPO_ROOT/.nix-out/mecha-policy-zig}"
 RUST_OUT="${SIGIL_RUST_OUT:-$REPO_ROOT/.nix-out/rust-release}"
 # The Zig sigil package, whose pkg-config modules a product links through.
 SIGIL_ZIG_PACKAGE_OUT="${SIGIL_ZIG_PACKAGE_OUT:-$REPO_ROOT/.nix-out/release}"
-CC="${CC:-cc}"
+CC="${SIGIL_TEST_CC:-${CC:-cc}}"
 FUZZ_CASES="${SIGIL_DIFF_FUZZ_CASES:-1500}"
 
 PASS=0

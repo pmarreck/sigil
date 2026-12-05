@@ -193,15 +193,15 @@ queue "Symbol Separation (Rust)" "$NIXDEV bash '$SCRIPT_DIR/tests/test_no_signin
 # The customer's link path: stock cc against libsigil.a, exercising the
 # sigil_verify primitive that the C CLI never calls.
 if [[ -f "$SCRIPT_DIR/tests/test_c_conformance" ]]; then
-	queue "C Conformance (stock cc)" "bash '$SCRIPT_DIR/tests/test_c_conformance'"
+	queue "C Conformance (stock cc)" "$NIXDEV bash '$SCRIPT_DIR/tests/test_c_conformance'"
 fi
 
 # The Rust implementation must answer exactly as the Zig one does. The same
 # C driver is linked against each archive and the outputs are compared. These
 # suites are required: a missing script fails here rather than skipping.
-queue "Differential (Zig vs Rust)" "bash '$SCRIPT_DIR/tests/differential/run'"
-queue "Differential mecha_policy (Zig vs Rust)" "bash '$SCRIPT_DIR/tests/differential/policy'"
-queue "Differential signing (Zig vs Rust)" "bash '$SCRIPT_DIR/tests/differential/sign'"
+queue "Differential (Zig vs Rust)" "$NIXDEV bash '$SCRIPT_DIR/tests/differential/run'"
+queue "Differential mecha_policy (Zig vs Rust)" "$NIXDEV bash '$SCRIPT_DIR/tests/differential/policy'"
+queue "Differential signing (Zig vs Rust)" "$NIXDEV bash '$SCRIPT_DIR/tests/differential/sign'"
 
 # The Rust CLI may reach an implementation only through the C ABI.
 queue "Rust CLI boundary" "$NIXDEV bash '$SCRIPT_DIR/tests/test_rust_cli_boundary'"

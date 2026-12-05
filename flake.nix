@@ -30,6 +30,12 @@
         version = "0.1.0";
         # Pinned to 0.16.0 ("Juicy Main", April 2026).
         zigPkg = zig-overlay.packages.${system}."0.16.0";
+        linux = pkgs.stdenv.isLinux;
+        muslTarget = "${pkgs.stdenv.hostPlatform.parsed.cpu.name}-linux-musl";
+        muslCc = pkgs.pkgsStatic.stdenv.cc;
+        muslTestEnv = pkgs.lib.optionalAttrs linux {
+          SIGIL_TEST_CC = "${muslCc}/bin/${muslCc.targetPrefix}gcc";
+        };
 
         # Nix build sandboxes have no network, so the Zig dependency tree is
         # fetched once in a fixed-output derivation (which Nix grants network
@@ -125,30 +131,6 @@
           fi
           ${pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin "unset NIX_CFLAGS_COMPILE NIX_LDFLAGS"}
         '';
-
-        # The Zig build for the musl target (Linux only): the shipped static
-        # CLI and the musl archives the static Rust CLI on the Zig core links.
-        # A derivation of its own, so a consumer that overrides
-        # packages.default to build the verifier library for its own target
-        # (validate_gui substitutes the default build line) never rewrites it.
-        sigilZigMusl = pkgs.stdenv.mkDerivation {
-          pname = "${pname}-zig-musl";
-          inherit version;
-          src = zigSrc;
-          nativeBuildInputs = [ zigPkg ];
-          dontConfigure = true;
-          dontFixup = true;
-          buildPhase = ''
-            ${zigSetup}
-            zig build -Dtarget=${pkgs.stdenv.hostPlatform.parsed.cpu.name}-linux-musl \
-              -Doptimize=ReleaseFast --prefix $out
-            # This derivation skips the fixup phase that would strip debug
-            # information. The symbol table stays for the nm-based checks.
-            strip --strip-debug $out/bin/sigil
-          '';
-          dontInstall = true;
-        };
-
 
         # sigil's verification library alone, built for a Zig target: the
         # supported way for a product to link the verifier on its own
@@ -263,7 +245,7 @@
         sigilRustMusl = rustWorkspace {
           suffix = "rust-musl";
           rustPlatform = muslCross.rustPlatform;
-          lint = false;
+          lint = true;
         };
 
         # The Rust CLI (rust/sigil-cli) built on one implementation's
@@ -314,18 +296,10 @@
           dontFixup = true;
           buildPhase = ''
             ${zigSetup}
-            zig build -Doptimize=ReleaseFast --prefix $out
-            ${pkgs.lib.optionalString pkgs.stdenv.isLinux ''
-              # The shipped CLI is a fully static musl executable: no
-              # dynamic loader and no shared library, so the one file runs
-              # on any Linux of its architecture, including a key-ceremony
-              # machine (SCS 2026-11-19). It replaces the native build's
-              # CLI. The archives above stay native, the flavor glibc
-              # consumers link and the C harnesses test. The CLI's link
-              # drops dead code (build.zig, --gc-sections).
-              # tests/test_shipped_cli_self_contained holds it to no
-              # interpreter, no NEEDED entry and no store path.
-              install -Dm755 ${sigilZigMusl}/bin/sigil "$out/bin/sigil"
+            zig build -Doptimize=ReleaseFast ${pkgs.lib.optionalString linux "-Dtarget=${muslTarget}"} --prefix $out
+            ${pkgs.lib.optionalString linux ''
+              # Skip fixup but retain the symbols the archive checks need.
+              strip --strip-debug $out/bin/sigil
             ''}
             # The headers and the pkg-config modules a C consumer links
             # through, the same modules the Rust package installs
@@ -353,10 +327,7 @@
         # Both packages install the same pkg-config modules
         # (scripts/write-pkgconfig), so a consumer's link line does not depend
         # on which implementation it was given (rustWorkspace above).
-        # This native build is the glibc flavor that the C harnesses link
-        # (whether it stays, beside the musl one, awaits SCS; PLAN). It also
-        # runs the workspace's formatting and Clippy gates.
-        packages.sigil-rust = rustWorkspace {
+        packages.sigil-rust = if linux then sigilRustMusl else rustWorkspace {
           suffix = "rust";
           rustPlatform = pkgs.rustPlatform;
           lint = true;
@@ -407,8 +378,7 @@
         # dynamically, against musl on Linux).
         packages.sigil-rust-cli-on-zig = rustCli {
           name = "rust-cli-on-zig";
-          libDir = if pkgs.stdenv.isLinux then "${sigilZigMusl}/lib"
-            else "${self.packages.${system}.default}/lib";
+          libDir = "${self.packages.${system}.default}/lib";
           libs = "static=sigil_sign static=sigil";
           rustPlatform = if pkgs.stdenv.isLinux then pkgs.pkgsStatic.rustPlatform else pkgs.rustPlatform;
           lint = false;
@@ -426,9 +396,18 @@
         # The pinned Zig mecha_policy as a product tree (archive and header),
         # for the policy differential. Its own package installs only the
         # archive; the header comes from the same pinned source.
-        packages.mecha-policy-zig = pkgs.runCommandLocal "mecha-policy-zig" { } ''
+        packages.mecha-policy-zig = let
+          nativePolicy = mecha-policy.packages.${system}.default;
+          policy = if linux then nativePolicy.overrideAttrs (old: {
+            pname = "${old.pname}-musl";
+            buildPhase = ''
+              export HOME=$TMPDIR
+              zig build -Dtarget=${muslTarget} -Doptimize=ReleaseFast --prefix $out
+            '';
+          }) else nativePolicy;
+        in pkgs.runCommandLocal "mecha-policy-zig" { } ''
           mkdir -p $out/lib $out/include
-          ln -s ${mecha-policy.packages.${system}.default}/lib/libmecha_policy.a $out/lib/libmecha_policy.a
+          ln -s ${policy}/lib/libmecha_policy.a $out/lib/libmecha_policy.a
           ln -s ${mecha-policy}/include/mecha_policy.h $out/include/mecha_policy.h
         '';
 
@@ -463,7 +442,7 @@
             # 2026-11-19), as static executables like the shipped CLI.
             run_tests() {
               timeout 600 zig build test --summary all \
-                ${pkgs.lib.optionalString pkgs.stdenv.isLinux "-Dtarget=${pkgs.stdenv.hostPlatform.parsed.cpu.name}-linux-musl"}
+                ${pkgs.lib.optionalString linux "-Dtarget=${muslTarget}"}
             }
             if run_tests >"$out/log" 2>&1; then
               echo 0 >"$out/rc"
@@ -552,8 +531,7 @@
               ./tests/conformance/verify_conformance.c
             ]);
           };
-          nativeBuildInputs = [ zigPkg ]
-            ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ pkgs.patchelf ];
+          nativeBuildInputs = [ zigPkg ];
           dontConfigure = true;
           dontFixup = true;
           dontInstall = true;
@@ -579,17 +557,9 @@
               step "resolve-$t" resolve "-Dtarget=$t" &
               pids+=($!)
             done < "$root/tests/zig_consumer/targets"
-            step install install --prefix "$out" &
+            step install install ${pkgs.lib.optionalString linux "-Dtarget=${muslTarget}"} --prefix "$out" &
             pids+=($!)
             for p in "''${pids[@]}"; do wait "$p"; done
-            ${pkgs.lib.optionalString pkgs.stdenv.isLinux ''
-              # Zig writes an FHS loader path; repoint it at the stdenv loader
-              # so the suite can run the program on NixOS.
-              exe=$out/bin/verify_conformance
-              if [ -f "$exe" ]; then
-                patchelf --set-interpreter "$(cat ${pkgs.stdenv.cc}/nix-support/dynamic-linker)" "$exe"
-              fi
-            ''}
           '';
         };
 
@@ -644,7 +614,7 @@
           # Lint still unwired. Peter's phrasing, 2026-08-13: "Isn't the whole
           # point of CI, TO RUN THE TESTS?" If ./test gains a suite tomorrow,
           # CI runs it with no flake edit; the two can no longer drift.
-          test-all = pkgs.stdenv.mkDerivation {
+          test-all = pkgs.stdenv.mkDerivation (muslTestEnv // {
             pname = "${pname}-test-all";
             inherit version;
             src = ./.;
@@ -686,29 +656,29 @@
               mkdir -p $out
               echo "./test passed" > $out/result
             '';
-          };
+          });
 
           # The customer link path: stock gcc, never zig cc, linking libsigil.a
           # exactly the way an embedder (Validate's GUI, RotShield) will. Kept
           # as a named check for local debugging granularity; CI runs test-all,
           # which includes this suite via ./test.
-          test-conformance = pkgs.stdenv.mkDerivation {
+          test-conformance = pkgs.stdenv.mkDerivation (muslTestEnv // {
             pname = "${pname}-test-conformance";
             inherit version;
             src = ./.;
-            nativeBuildInputs = [ zigPkg pkgs.bash ];
+            nativeBuildInputs = [ pkgs.bash ];
             dontConfigure = true;
             dontFixup = true;
             buildPhase = ''
-              ${zigSetup}
-              zig build
+              mkdir -p zig-out/lib
+              ln -s ${self.packages.${system}.default}/lib/libsigil.a zig-out/lib/libsigil.a
               bash ./tests/test_c_conformance
             '';
             installPhase = ''
               mkdir -p $out
               echo "conformance tests passed" > $out/result
             '';
-          };
+          });
 
           test-cli = pkgs.stdenvNoCC.mkDerivation {
             pname = "${pname}-test-cli";
@@ -734,7 +704,7 @@
           };
         };
 
-        devShells.default = pkgs.mkShell {
+        devShells.default = pkgs.mkShell (muslTestEnv // {
           SIGIL_PB_CHARACTER_MAP = "${printable-binary}/character_map.txt";
           nativeBuildInputs = [
             zigPkg
@@ -767,6 +737,6 @@
             pkgs.xxd
             pbCli
           ];
-        };
+        });
       });
 }

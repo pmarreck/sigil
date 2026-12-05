@@ -9,7 +9,7 @@
 # Shipped: the published C CLI on the Zig core (zig-out/bin/sigil, static
 # against musl), and the crossed pairs that ship once CANONICAL_IMPL selects
 # by core (docs/RUST_PORT_DESIGN.md, ruling 10): the Rust CLI on the Zig core
-# and the C CLI on the Rust core (static against glibc).
+# and the C CLI on the Rust core (both static against musl).
 #
 # Control: the Rust CLI on the Rust core is a test-only pair that loads the
 # Rust core as a shared library (a Rust program cannot also link a Rust

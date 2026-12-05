@@ -24,7 +24,7 @@ if [[ ! -f "$LIB" ]]; then
 fi
 
 # Pick a compiler that is NOT zig. `cc` is the customer's default.
-CC="${CC:-cc}"
+CC="${SIGIL_TEST_CC:-${CC:-cc}}"
 if ! command -v "$CC" >/dev/null 2>&1; then
 	echo "FATAL: no stock C compiler ($CC) — the customer link path cannot be tested" >&2
 	exit 1

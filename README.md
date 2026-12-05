@@ -105,13 +105,14 @@ in a comment.
 The verifier's entire dependency budget is `std.crypto.sign.Ed25519` plus a
 printable-binary decode. It does not link libc.
 
-On Linux the `sigil` CLI is a fully static executable (musl, no dynamic
-loader, no shared library), so the one file runs on any Linux of the same
+On Linux the default packages and their C conformance harnesses use musl.
+The shipped `sigil` CLI is fully static and runs on Linux of the same
 architecture, including an offline machine with nothing else installed.
 
 ### Building the verifier for your product's target
 
-A product that links the verifier from Nix asks the flake for its own target:
+A product that links the verifier from Nix asks the flake for its own target,
+such as `x86_64-linux-gnu` for glibc:
 
 ```nix
 sigil.legacyPackages.${system}.verifyLibraryFor "aarch64-macos.14.0"
