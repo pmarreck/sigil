@@ -461,12 +461,12 @@ else fail "verify emits the exact payload on stdout" "$(diff "$DOC" "$WORK/out.t
 assert_stderr_matches 'verified' "verify puts its status on stderr, not stdout" \
 	"$SIGIL" verify "$ENV" --pubkey "$PUB"
 
-# ── THE INVARIANT: the envelope is transport, and transport may be reshaped ──
+# ── Transport whitespace ───────────────────────────────────────────────────
 
-# Pretty-print, reorder and pad the JSON without touching the signed bytes.
+# Pretty-print and pad the envelope without touching the signed bytes.
 sed -e 's/^{//' -e 's/}$//' "$ENV" > "$WORK/inner"
 { printf '{\n\n   '; cat "$WORK/inner"; printf '\n\n}\n'; } > "$WORK/roomy.sigil"
-assert_status 0 "reformatting the envelope does not break verification" \
+assert_status 0 "padding the envelope with whitespace preserves verification" \
 	"$SIGIL" verify "$WORK/roomy.sigil" --pubkey "$PUB"
 
 # CRLF, as a Windows editor would leave it.

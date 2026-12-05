@@ -6,8 +6,8 @@
 /* sigil — verify Ed25519-signed documents.
  *
  * INVARIANT: the payload bytes are signed EXACTLY as supplied — never
- * canonicalized or re-serialized — which is why a JSON envelope carrying them
- * may be reformatted freely without breaking verification. The signature
+ * canonicalized or re-serialized. A JSON envelope carrying them tolerates
+ * transport whitespace and uses the writer's fixed field order. The signature
  * covers the signing transcript: the fixed header
  * "sigil.transcript.v1" || u8(alg=1) || u64be(payload_len), then those verbatim
  * bytes. Verification here builds the transcript internally; callers pass the

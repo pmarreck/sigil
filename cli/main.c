@@ -316,7 +316,7 @@ static int usage(FILE *out) {
 		"\n"
 		"Verify and mint Ed25519-signed documents. The payload is signed exactly as\n"
 		"supplied (inside a fixed transcript header that binds the algorithm), so\n"
-		"the JSON envelope may be reformatted freely.\n"
+		"transport whitespace in the JSON envelope may be ignored.\n"
 		"\n"
 		"Commands:\n"
 		"  verify <envelope> --pubkey <path>   check a signature; payload to stdout\n"

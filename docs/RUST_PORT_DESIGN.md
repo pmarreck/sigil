@@ -149,7 +149,7 @@ makes most outputs comparable byte for byte.
 | Paper backup, QR matrix, PDF bytes | Byte-identical for the same artifacts |
 | mecha_policy decisions and hashes | Same reason code and same hex output |
 
-Envelope tolerance (whitespace, field order, printable-binary alternates)
+Envelope behavior (whitespace, field order, printable-binary alphabet)
 must match exactly, including what is rejected. `envelope.zig` is the largest
 source of subtle divergence and gets the most fuzz time.
 

@@ -1,8 +1,8 @@
 //! The JSON envelope and public-key text, matching `src/envelope.zig`.
 //!
 //! The envelope is transport only and is never signed. Verification runs over
-//! the decoded `data` bytes, so an envelope may be reformatted and still
-//! verify. Payload bytes are only ever returned after they verified.
+//! the decoded `data` bytes. Transport whitespace is ignored and the other
+//! bytes must follow the writer's field order and syntax.
 
 use crate::printable;
 use crate::verify::{self, PUBLIC_KEY_LEN, SIGNATURE_LEN, VerifyError};
@@ -41,22 +41,16 @@ impl From<VerifyError> for Error {
 	}
 }
 
-/// ASCII bytes a valid envelope can contain: printable-binary's ASCII subset
-/// plus the JSON structure characters. Everything else below 0x80 is
-/// transport noise (line folds, reply prefixes, tabs) and is dropped.
-const ALLOWED_ASCII: &[u8] =
-	b".0123456789@ABCDEFGHIJKLMNOPQRSTUVWXYZ^_abcdefghijklmnopqrstuvwxyz{}\":,";
-
-fn normalize(envelope: &[u8]) -> Vec<u8> {
-	let mut keep = [false; 128];
-	for &c in ALLOWED_ASCII {
-		keep[usize::from(c)] = true;
-	}
-	envelope
+fn normalize(envelope: &[u8]) -> Result<String, Error> {
+	// Remove ASCII folds before decoding UTF-8, in case a fold split a glyph.
+	let unfolded = envelope
 		.iter()
 		.copied()
-		.filter(|&c| c >= 0x80 || keep[usize::from(c)])
-		.collect()
+		.filter(|&byte| !matches!(byte, b' ' | b'\t'..=b'\r'))
+		.collect();
+	let mut clean = String::from_utf8(unfolded).map_err(|_| Error::MalformedJson)?;
+	clean.retain(|c| !c.is_whitespace());
+	Ok(clean)
 }
 
 struct Wire<'a> {
@@ -80,13 +74,15 @@ fn scan_string<'a>(s: &'a [u8], i: &mut usize) -> Result<&'a [u8], Error> {
 }
 
 /// Parse the normalized envelope: an object of string fields with no escapes.
-/// Duplicate known fields are refused; unknown fields are ignored.
+/// Require exactly the writer's fields and their order.
 fn parse(s: &[u8]) -> Result<Wire<'_>, Error> {
 	if s.first() != Some(&b'{') {
 		return Err(Error::MalformedJson);
 	}
 	let mut i = 1;
 	let (mut data, mut sigtype, mut sig) = (None, None, None);
+	let mut field_count = 0;
+	let mut ordered = true;
 	if s.get(i) == Some(&b'}') {
 		i += 1;
 	} else {
@@ -97,18 +93,18 @@ fn parse(s: &[u8]) -> Result<Wire<'_>, Error> {
 			}
 			i += 1;
 			let value = scan_string(s, &mut i)?;
-			let slot = match key {
-				b"data" => Some(&mut data),
-				b"sigtype" => Some(&mut sigtype),
-				b"sig" => Some(&mut sig),
-				_ => None,
+			let (expected_index, slot) = match key {
+				b"data" => (0, &mut data),
+				b"sigtype" => (1, &mut sigtype),
+				b"sig" => (2, &mut sig),
+				_ => return Err(Error::MalformedJson),
 			};
-			if let Some(slot) = slot {
-				if slot.is_some() {
-					return Err(Error::MalformedJson);
-				}
-				*slot = Some(value);
+			if slot.is_some() {
+				return Err(Error::MalformedJson);
 			}
+			*slot = Some(value);
+			ordered &= field_count == expected_index;
+			field_count += 1;
 			match s.get(i) {
 				Some(b',') => i += 1,
 				Some(b'}') => {
@@ -122,11 +118,15 @@ fn parse(s: &[u8]) -> Result<Wire<'_>, Error> {
 	if i != s.len() {
 		return Err(Error::MalformedJson);
 	}
-	Ok(Wire {
+	let wire = Wire {
 		data: data.ok_or(Error::MissingField)?,
 		sigtype: sigtype.ok_or(Error::MissingField)?,
 		sig: sig.ok_or(Error::MissingField)?,
-	})
+	};
+	if !ordered {
+		return Err(Error::MalformedJson);
+	}
+	Ok(wire)
 }
 
 fn decode_field(encoded: &[u8]) -> Result<Vec<u8>, Error> {
@@ -138,11 +138,8 @@ pub fn verify_envelope(
 	envelope: &[u8],
 	public_key: &[u8; PUBLIC_KEY_LEN],
 ) -> Result<Vec<u8>, Error> {
-	let clean = normalize(envelope);
-	if std::str::from_utf8(&clean).is_err() {
-		return Err(Error::MalformedJson);
-	}
-	let wire = parse(&clean)?;
+	let clean = normalize(envelope)?;
+	let wire = parse(clean.as_bytes())?;
 	if wire.sigtype != SIGTYPE {
 		return Err(Error::UnsupportedSigtype);
 	}

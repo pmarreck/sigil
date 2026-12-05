@@ -12,33 +12,27 @@ must not live inside either product.
  "sig":"<printable-binary of the raw signature>"}
 ```
 
-**The signature is verified over the DECODED `data` bytes (as the payload of
-the signing transcript below) — never over the JSON.** That is the
-whole trick, and it is the right one: the JSON envelope may be reformatted,
-re-ordered, pretty-printed, or have whitespace inserted, and verification still
-holds. JSON is pure transport.
+**Verification uses the decoded payload bytes in the signing transcript.**
+The JSON envelope carries those bytes in printable-binary. Its printed spaces
+and newlines are glyphs, so transport whitespace can be removed without
+changing the signed payload.
 
-Verify path: parse JSON → take `data` string → printable-binary decode → build
-the signing transcript → verify Ed25519 over it → only then parse the payload.
+Verify path: remove transport whitespace → parse the envelope → decode the
+printable-binary fields → verify Ed25519 → return the authenticated payload.
 
-### Envelope bytes are not an identifier (checked 2026-11-19)
+### Envelope bytes are not an identifier
 
-The same tolerance means one signed payload has many envelopes. Both
-implementations accept each of these with the exact signed payload, though
-every file hashes differently:
+Both implementations remove Unicode White_Space. ASCII whitespace may split
+a UTF-8 glyph because it is removed before UTF-8 validation. Non-ASCII
+whitespace can be inserted between complete glyphs. The pinned
+printable-binary alphabet contains none of these whitespace characters.
 
-- ASCII bytes outside the envelope's allowlist inserted anywhere: spaces,
-  tabs, line folds (even inside a multi-byte glyph), `>` reply prefixes,
-  stray backslashes. Normalization strips them before decoding.
-- The fields in another order.
-- Unknown extra fields (tolerated so a `datatype` label can be added later).
-
-Both refuse a duplicated field (two parsers could pick different values)
-and a lead byte aliased to another glyph's (not valid UTF-8) as malformed.
-A `\uXXXX` escape fails the signature instead: the backslash is stripped as
-noise, and the escape's remaining characters are alphabet text that decodes
-into extra payload bytes. None of this is a forgery: every accepted variant
-carries the issuer's signature over the same bytes.
+The resulting envelope must use the emitted field order, `data`, `sigtype`,
+then `sig`. An extra, duplicate, or reordered field is malformed. So are
+reply markers, escaping the encoded fields, and bytes that do not form valid
+UTF-8 after ASCII unfolding. A change to the decoded payload or signature is
+still subject to signature verification. The fixed wire format and the
+signature cover different checks.
 
 So the hash of an envelope file names those bytes, not the license. The
 contract's `license_sha256` is safe because it is the hash of the exact
@@ -66,8 +60,8 @@ transcript = DOMAIN ‖ u8(alg_id) ‖ u64be(payload_len) ‖ payload
 | `payload` | `payload_len` bytes | **verbatim, never transformed** |
 
 **THE INVARIANT still holds, in the sense that mattered.** The payload bytes are
-copied in untouched — not canonicalized, re-ordered or re-serialized — so the
-JSON envelope may still be reformatted freely, and sigil still needs no JCS, no
+copied in untouched. Transport whitespace in the envelope can still be
+ignored, and sigil needs no JCS, no
 collation and no locale. What changed is that the signature now covers a header
 as well as the payload. That is the trade Peter chose, and it was free to make
 only because no license had been issued yet.
@@ -158,7 +152,7 @@ Peter already owns it.
 
 **Position on readability and simplicity, not on the envelope.** The honest
 pitch: human-scannable payload, safe for arbitrary binary (including embedded
-JSON), immune to whitespace / CRLF / quoting / re-formatting, still trivially
+JSON), immune to transport whitespace and line folding, still trivially
 parseable as plain JSON, zero-dependency verifier.
 
 Cross-promotes `printable_binary` and (optionally) `collation_mf_do_you_speak_it`.

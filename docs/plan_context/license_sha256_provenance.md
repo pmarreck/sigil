@@ -90,6 +90,15 @@ activation binding remains on the exact issuer-recorded bytes. The new
 verification rules need a shared issuer and consumer qualification that
 covers whitespace inside both encoded fields and rejects other changes.
 
+Sigil's verifier profile accepts Unicode White_Space and requires the writer's
+field order and printable-binary alphabet. Legacy minting still produces the
+same envelope bytes. Any activation path that accepts a whitespace-altered
+copy must recover the exact ledgered attachment and return it with the
+matching certificate. A client that already holds a certificate can import a
+whitespace-altered copy only if the bytes it will store match the certificate's
+verified binding. For workflows that cannot establish that match, re-email the
+original attachment.
+
 ## Open, tracked by commerce as HASH1
 
 - An independently checked equivalent-envelope matrix (noise, reordering,

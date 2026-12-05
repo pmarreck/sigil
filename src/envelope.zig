@@ -5,9 +5,8 @@
 //!
 //! The signature is verified over the DECODED `data` bytes (as the payload of
 //! the signing transcript — see transcript.zig), never over the JSON. That is
-//! the whole trick: the envelope may be reformatted, re-ordered, pretty-printed
-//! or have whitespace inserted and verification still holds, so sigil needs no
-//! canonicalization scheme (cf. RFC 8785) and no collation.
+//! the reason transport whitespace can be ignored. The other bytes must
+//! follow the writer's field order and syntax.
 //!
 //! Order matters: decode → VERIFY → only then parse the payload. This module
 //! enforces that with types rather than documentation: there is no exported way
@@ -47,60 +46,48 @@ pub const EnvelopeError = error{
 
 pub const VerifyEnvelopeError = EnvelopeError || core.Error || std.mem.Allocator.Error;
 
-/// The wire shape. Unknown fields are tolerated (docs/DESIGN.md anticipates a
-/// `datatype` label), but duplicated fields are not: two parsers disagreeing
-/// about which value is real is the classic parser-differential attack, and a
-/// verifier has no business having an opinion about which one wins.
+/// The wire shape, in the writer's field order.
 const Wire = struct {
     data: []const u8,
     sigtype: []const u8,
     sig: []const u8,
 };
 
-/// ASCII bytes a valid envelope can legitimately contain: printable-binary's
-/// ASCII subset, plus the five JSON structure characters this format uses.
-///
-/// The two sets are DISJOINT — printable-binary emits no `"`, `:`, `,`, `{` or
-/// `}` — which is the same property that lets `write` splice values in with no
-/// escaping pass. Everything else below 0x80 is transport noise by
-/// construction: line folds, `>` reply prefixes, stray tabs, terminal wrapping.
-///
-/// Kept honest by "MFIC: the ASCII allowlist matches what the codec actually
-/// emits", which sweeps all 256 byte values. A remapped glyph upstream fails
-/// the build rather than silently making valid envelopes unverifiable.
-const allowed_ascii =
-    ".0123456789@ABCDEFGHIJKLMNOPQRSTUVWXYZ^_abcdefghijklmnopqrstuvwxyz" ++
-    "{}\":,";
+fn asciiWhitespace(byte: u8) bool {
+    return byte == ' ' or (byte >= '\t' and byte <= '\r');
+}
 
-const ascii_keep: [128]bool = blk: {
-    var t = [_]bool{false} ** 128;
-    for (allowed_ascii) |c| t[c] = true;
-    break :blk t;
-};
+/// The non-ASCII Unicode White_Space code points. The alphabet sweep below
+/// checks that none of these is a printable-binary glyph.
+fn unicodeWhitespace(codepoint: u21) bool {
+    return switch (codepoint) {
+        0x85, 0xa0, 0x1680, 0x2000...0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000 => true,
+        else => false,
+    };
+}
 
-/// Strip transport noise so an envelope survives email, terminals and
-/// copy-paste. O(n), single pass, no allocation beyond the output.
-///
-/// Safe to be this aggressive because of an ordering property, not a guess:
-/// normalization runs BEFORE verification, and verification is a function of
-/// the DECODED payload bytes. If this ever removes something meaningful, the
-/// decoded bytes stop matching what was signed and verification FAILS. A bug here can only
-/// cause a false rejection, never a false acceptance — availability risk, not
-/// authenticity risk. That asymmetry is what licenses the whole approach.
-///
-/// Bytes >= 0x80 are always kept: they are parts of multi-byte alphabet glyphs,
-/// and a fold landing mid-glyph must reassemble cleanly once the fold is gone.
-fn normalize(allocator: std.mem.Allocator, envelope_json: []const u8) ![]u8 {
+/// Remove ASCII folds first so a fold inside a UTF-8 glyph can be repaired.
+/// Then validate UTF-8 and remove Unicode whitespace between complete glyphs.
+fn normalize(allocator: std.mem.Allocator, envelope_json: []const u8) (EnvelopeError || std.mem.Allocator.Error)![]u8 {
     const out = try allocator.alloc(u8, envelope_json.len);
     errdefer allocator.free(out);
-    var n: usize = 0;
-    for (envelope_json) |c| {
-        if (c >= 0x80 or ascii_keep[c]) {
-            out[n] = c;
-            n += 1;
+    var len: usize = 0;
+    for (envelope_json) |byte| {
+        if (!asciiWhitespace(byte)) {
+            out[len] = byte;
+            len += 1;
         }
     }
-    return allocator.realloc(out, n);
+
+    const view = std.unicode.Utf8View.init(out[0..len]) catch return EnvelopeError.MalformedJson;
+    var glyphs = view.iterator();
+    var kept: usize = 0;
+    while (glyphs.nextCodepointSlice()) |glyph| {
+        if (glyph.len > 1 and unicodeWhitespace(std.unicode.utf8Decode(glyph) catch unreachable)) continue;
+        std.mem.copyForwards(u8, out[kept..][0..glyph.len], glyph);
+        kept += glyph.len;
+    }
+    return allocator.realloc(out, kept);
 }
 
 /// Parse the normalized envelope. Deliberately NOT `std.json`.
@@ -111,13 +98,7 @@ fn normalize(allocator: std.mem.Allocator, envelope_json: []const u8) ![]u8 {
 /// unlinkable by a customer's stock `cc`. This format has three string fields
 /// and no numbers, so the dependency bought nothing and cost the link.
 ///
-/// Normalization has already removed every byte outside `allowed_ascii`, so a
-/// `"` here unambiguously ends a string: printable-binary emits neither `"` nor
-/// `\`, and any literal backslash was stripped as noise. That means NO escape
-/// handling — which also means an envelope written by some other tool using
-/// `\uXXXX` escapes will no longer verify. That is a deliberate narrowing: it
-/// removes a class of distinct-but-equivalent encodings, and sigil never emits
-/// escapes itself.
+/// The writer uses literal printable-binary glyphs without JSON escaping.
 fn parseEnvelope(s: []const u8) EnvelopeError!Wire {
     var i: usize = 0;
     if (i == s.len or s[i] != '{') return EnvelopeError.MalformedJson;
@@ -126,6 +107,8 @@ fn parseEnvelope(s: []const u8) EnvelopeError!Wire {
     var data: ?[]const u8 = null;
     var st: ?[]const u8 = null;
     var sg: ?[]const u8 = null;
+    var field_count: usize = 0;
+    var ordered = true;
 
     if (i < s.len and s[i] == '}') {
         i += 1;
@@ -140,16 +123,18 @@ fn parseEnvelope(s: []const u8) EnvelopeError!Wire {
         // verifier end up disagreeing about what was signed.
         if (std.mem.eql(u8, key, "data")) {
             if (data != null) return EnvelopeError.MalformedJson;
+            ordered = ordered and field_count == 0;
             data = val;
         } else if (std.mem.eql(u8, key, "sigtype")) {
             if (st != null) return EnvelopeError.MalformedJson;
+            ordered = ordered and field_count == 1;
             st = val;
         } else if (std.mem.eql(u8, key, "sig")) {
             if (sg != null) return EnvelopeError.MalformedJson;
+            ordered = ordered and field_count == 2;
             sg = val;
-        }
-        // Unknown fields are ignored, so the format can gain fields later
-        // without old verifiers rejecting new licenses.
+        } else return EnvelopeError.MalformedJson;
+        field_count += 1;
 
         if (i == s.len) return EnvelopeError.MalformedJson;
         if (s[i] == ',') {
@@ -165,11 +150,13 @@ fn parseEnvelope(s: []const u8) EnvelopeError!Wire {
 
     if (i != s.len) return EnvelopeError.MalformedJson; // trailing junk
 
-    return .{
+    const wire: Wire = .{
         .data = data orelse return EnvelopeError.MissingField,
         .sigtype = st orelse return EnvelopeError.MissingField,
         .sig = sg orelse return EnvelopeError.MissingField,
     };
+    if (!ordered) return EnvelopeError.MalformedJson;
+    return wire;
 }
 
 /// Read one `"…"` token, advancing `i` past the closing quote. Returns a slice
@@ -196,18 +183,8 @@ pub fn verifyEnvelope(
     envelope_json: []const u8,
     public_key: *const [public_key_len]u8,
 ) VerifyEnvelopeError![]u8 {
-    // Strip transport noise first. This cannot weaken the check: the signature
-    // is verified over the decoded payload further down, so anything this
-    // removes wrongly shows up as a failed verification, never a false pass.
     const clean = try normalize(allocator, envelope_json);
     defer allocator.free(clean);
-
-    // `std.json` validated UTF-8 as a side effect; a hand-rolled parser must do
-    // it deliberately. Without this a truncated multi-byte glyph decodes to
-    // something plausible and fails as BadSignature — telling a customer their
-    // license is FORGED when it was merely mangled in transit. Structural
-    // damage and tampering must stay distinguishable.
-    if (!std.unicode.utf8ValidateSlice(clean)) return EnvelopeError.MalformedJson;
 
     // `wire` holds slices into `clean`, which outlives it via the defer above.
     const wire = try parseEnvelope(clean);
@@ -311,8 +288,7 @@ pub fn publicKeyFromText(
 ///
 /// `pb.validate` is the codec's own oracle rather than a copy of the alphabet
 /// kept here, so a remapped glyph upstream cannot leave the two disagreeing.
-/// Whitespace flags are 0: `normalize` has already stripped every byte outside
-/// the envelope's ASCII allowlist, which contains no whitespace.
+/// Envelope whitespace has already been removed before field decoding.
 ///
 /// This can only ever reject more, never accept more, so it preserves the
 /// module's central asymmetry — a bug here costs availability, not
@@ -386,8 +362,8 @@ test "THE INVARIANT: reformatting the envelope does not break verification" {
     const s = parsed.value.sig;
 
     const reformattings = [_][]const []const u8{
-        // pretty-printed, keys re-ordered, trailing newline
-        &.{ "{\n  \"sig\": \"", s, "\",\n  \"sigtype\": \"", t, "\",\n  \"data\": \"", d, "\"\n}\n" },
+        // Pretty-printed with a trailing newline.
+        &.{ "{\n  \"data\": \"", d, "\",\n  \"sigtype\": \"", t, "\",\n  \"sig\": \"", s, "\"\n}\n" },
         // spaces everywhere
         &.{ "{ \"data\" : \"", d, "\" , \"sigtype\" : \"", t, "\" , \"sig\" : \"", s, "\" }" },
         // tabs and CRLF, as a Windows editor would leave it
@@ -403,10 +379,7 @@ test "THE INVARIANT: reformatting the envelope does not break verification" {
     }
 }
 
-test "an unknown extra field is ignored, not fatal" {
-    // docs/DESIGN.md anticipates a `datatype` label (toml / json / octet-stream)
-    // that the consuming application reads. Adding it must not break verifiers
-    // built before it existed.
+test "an unknown extra field is malformed" {
     const a = testing.allocator;
     const kp = try testKey(core.test_seed_a);
     const payload = "product = \"mecha-rotshield\"\n";
@@ -419,9 +392,7 @@ test "an unknown extra field is ignored, not fatal" {
     });
     defer a.free(with_extra);
 
-    const got = try verifyEnvelope(a, with_extra, &kp.public_key.toBytes());
-    defer a.free(got);
-    try testing.expectEqualStrings(payload, got);
+    try testing.expectError(error.MalformedJson, verifyEnvelope(a, with_extra, &kp.public_key.toBytes()));
 }
 
 test "editing max_major inside the envelope is rejected" {
@@ -717,10 +688,7 @@ test "an envelope hard-wrapped in transit still verifies" {
     try testing.expectEqualStrings(payload, got);
 }
 
-test "an envelope carrying email quote prefixes still verifies" {
-    // A reply quotes every line with "> ". `>` is NOT in the printable-binary
-    // alphabet (0x3E encodes to U+02C3), so a literal one is provably transport
-    // noise rather than data.
+test "an envelope carrying email quote prefixes is malformed" {
     const a = testing.allocator;
     const kp = try testKey(core.test_seed_a);
     const payload = "product = \"mecha-rotshield\"\n";
@@ -731,9 +699,7 @@ test "an envelope carrying email quote prefixes still verifies" {
     const quoted = try mangleForTest(a, env, 50, "> ");
     defer a.free(quoted);
 
-    const got = try verifyEnvelope(a, quoted, &kp.public_key.toBytes());
-    defer a.free(got);
-    try testing.expectEqualStrings(payload, got);
+    try testing.expectError(error.MalformedJson, verifyEnvelope(a, quoted, &kp.public_key.toBytes()));
 }
 
 test "MFIC: normalization cannot rescue a tampered payload" {
@@ -756,7 +722,7 @@ test "MFIC: normalization cannot rescue a tampered payload" {
     const one = std.mem.indexOfScalar(u8, forged, '1') orelse return error.TestUnexpectedResult;
     forged[one] = '9';
 
-    const mangled = try mangleForTest(a, forged, 30, "> ");
+    const mangled = try mangleForTest(a, forged, 30, " ");
     defer a.free(mangled);
 
     try testing.expectError(
@@ -765,29 +731,16 @@ test "MFIC: normalization cannot rescue a tampered payload" {
     );
 }
 
-test "MFIC: the ASCII allowlist matches what the codec actually emits" {
-    // The normalizer keeps ASCII bytes on an allowlist and strips the rest.
-    // That constant must never drift from the codec. Sweep all 256 byte values
-    // and assert every ASCII byte printable-binary can emit is on the list —
-    // so a remapped glyph upstream fails the build instead of silently making
-    // valid envelopes unverifiable.
+test "MFIC: every printable-binary glyph survives whitespace normalization" {
     const a = testing.allocator;
     var all: [256]u8 = undefined;
-    for (&all, 0..) |*c, i| c.* = @intCast(i);
+    for (&all, 0..) |*byte, i| byte.* = @intCast(i);
 
-    const enc = try pb.encode(a, &all, .{});
-    defer a.free(enc);
-
-    for (enc) |c| {
-        if (c >= 0x80) continue; // part of a multi-byte glyph; always preserved
-        if (std.mem.indexOfScalar(u8, allowed_ascii, c) == null) {
-            std.debug.print(
-                "codec emits ASCII 0x{X:0>2} ('{c}') which the normalizer would STRIP\n",
-                .{ c, c },
-            );
-            return error.TestUnexpectedResult;
-        }
-    }
+    const encoded = try pb.encode(a, &all, .{});
+    defer a.free(encoded);
+    const normalized = try normalize(a, encoded);
+    defer a.free(normalized);
+    try testing.expectEqualStrings(encoded, normalized);
 }
 
 test "a glyph outside the alphabet is corruption, not a forgery" {

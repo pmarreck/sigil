@@ -219,12 +219,21 @@ fi
 # Seeded mutation fuzz: the mutations come from the shared driver, so both
 # implementations see identical inputs. Each envelope is fuzzed under each key
 # so that mutations of a valid envelope reach the signature check.
+# Renaming a field now returns MALFORMED_JSON. Seed actual field omission to
+# keep the MISSING_FIELD path reachable without changing existing fuzz seeds.
+missing_field="$work/missing-field.sigil"
+if ! jq -c 'del(.sig)' examples/license_vectors/beta_valid.sigil >"$missing_field" ||
+   ! printf '%s\n' "$missing_field" >>"$work/envelopes"; then
+	fail "prepare the missing-field fuzz seed"
+	finish
+fi
+pairs=$(((env_count + 1) * key_count))
 if same $((pairs * FUZZ_CASES)) fuzz-all "$FUZZ_CASES" "$work/envelopes" "$work/keys"; then
 	awk '/^e[0-9]/ { print $2 }' "$work/out-zig" >"$work/codes"
 	sort -u -o "$work/codes" "$work/codes"
 	distinct=$(tr '\n' ' ' <"$work/codes")
 	distinct_count=$(wc -l <"$work/codes")
-	if [[ $distinct_count -ge 7 ]]; then
+	if [[ $distinct_count -ge 7 && "$distinct" == *"-5 "* ]]; then
 		pass "fuzz: $((pairs * FUZZ_CASES)) mutated envelopes and key texts agree (result codes reached: $distinct)"
 	else
 		fail "fuzz reaches enough distinct outcomes to mean something" "result codes reached: $distinct"

@@ -390,7 +390,7 @@ const USAGE: &str = "Usage: sigil <command> [options]
 
 Verify and mint Ed25519-signed documents. The payload is signed exactly as
 supplied (inside a fixed transcript header that binds the algorithm), so
-the JSON envelope may be reformatted freely.
+transport whitespace in the JSON envelope may be ignored.
 
 Commands:
   verify <envelope> --pubkey <path>   check a signature; payload to stdout

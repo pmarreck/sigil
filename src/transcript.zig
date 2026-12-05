@@ -5,9 +5,9 @@
 //! cannot be swapped by anyone who can edit the envelope. See docs/DESIGN.md,
 //! "The signing transcript", for why each field is shaped this way.
 //!
-//! THE INVARIANT survives in the sense that mattered: the payload bytes are
-//! copied in verbatim and never canonicalized, re-ordered or re-serialized, so
-//! the JSON envelope is still free to be reformatted.
+//! The payload bytes enter the transcript verbatim. Transport whitespace in
+//! the JSON envelope can be removed before decoding its printable-binary
+//! fields, leaving the signed bytes intact.
 //!
 //! This module is the ONLY place a transcript is built. Signing and verifying
 //! both call it, because two implementations of a signed encoding is how the

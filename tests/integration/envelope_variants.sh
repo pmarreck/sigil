@@ -4,15 +4,8 @@
 # look-alikes must be refused. Each variant is built in scratch from a
 # committed test license; the expected verdicts are written here by hand.
 #
-#   accepted, to the exact signed payload, though the file differs:
-#     ASCII noise inserted, a line fold inside a multi-byte glyph, the
-#     fields reordered, an unknown extra field
-#   refused as malformed (exit 65):
-#     a duplicated field, a lead byte aliased to another glyph's (not
-#     valid UTF-8)
-#   refused as not authentic (exit 1):
-#     a \u escape: its backslash is stripped as noise and the rest decodes
-#     into extra payload bytes
+# Whitespace variants verify to the exact signed payload. Other structural
+# edits are malformed (exit 65). A changed payload still fails authentication.
 #
 # Reads SIGIL_BIN, so ./test runs it against every CLI and library pair.
 # NOT `set -e`.
@@ -57,7 +50,9 @@ fi
 # Build the variants. Each construction is checked, so a failed build fails
 # its own check below rather than testing the unmodified envelope.
 built=1
-sed 's/,/ ,\n> \t/g' "$E" >"$WORK/noise.sigil" || built=0
+sed 's/,/ ,\n \t/g' "$E" >"$WORK/whitespace.sigil" || built=0
+sed 's/,/ ,\n> \t/g' "$E" >"$WORK/quote.sigil" || built=0
+sed $'s/"data":"/"data":"\xc2\xa0/; s/"sig":"/"sig":"\xe2\x80\xaf/' "$E" >"$WORK/unicode.sigil" || built=0
 if lead=$(offset_of '[\xc2-\xf4]'); then
 	splice "$WORK/fold.sigil" $((lead + 1)) insert '\n' || built=0
 else
@@ -76,7 +71,7 @@ if [[ $built == 1 ]]; then pass "every variant was built"; else fail "every vari
 
 minted=$(sha256sum "$E") || minted="(hash failed)"
 minted=${minted%% *}
-for v in noise fold reorder extra; do
+for v in whitespace fold unicode; do
 	h=$(sha256sum "$WORK/$v.sigil") || h="(hash failed)"
 	h=${h%% *}
 	if [[ ! -s "$WORK/$v.sigil" || $h == "$minted" ]]; then
@@ -87,16 +82,15 @@ for v in noise fold reorder extra; do
 		fail "$v: a distinct envelope that verifies to the exact signed payload"
 	fi
 done
-for spec in duplicate:65:malformed alias:65:malformed escape:1:"not authentic"; do
-	IFS=: read -r v want why <<<"$spec"
+for v in quote reorder extra duplicate alias escape; do
 	"$SIGIL" verify "$WORK/$v.sigil" --pubkey "$KEY" -q >/dev/null 2>&1
 	rc=$?
 	if [[ ! -s "$WORK/$v.sigil" ]] || cmp -s "$WORK/$v.sigil" "$E"; then
-		fail "$v: refused as $why" "the variant is empty or equals the minted envelope"
-	elif [[ $rc == "$want" ]]; then
-		pass "$v: refused as $why (exit $want)"
+		fail "$v: refused as malformed" "the variant is empty or equals the minted envelope"
+	elif [[ $rc == 65 ]]; then
+		pass "$v: refused as malformed (exit 65)"
 	else
-		fail "$v: refused as $why (exit $want)" "exit $rc"
+		fail "$v: refused as malformed (exit 65)" "exit $rc"
 	fi
 done
 

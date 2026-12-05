@@ -29,8 +29,9 @@ nobody who can edit the envelope can swap it; the payload is never transformed.
 
 Everything else follows from that:
 
-- The JSON envelope is **transport only**. Pretty-print it, reorder its keys,
-  add whitespace, convert it to CRLF — verification still holds.
+- The JSON envelope tolerates **transport whitespace**, including line folds
+  and CRLF, without changing the signed payload. Fields must remain in their
+  original order and encoded text.
 - No canonicalization scheme (cf. RFC 8785), no collation library, no locale.
   There is nothing for two implementations to disagree about.
 - **Verify before parsing.** `verifyEnvelope` is the only way to obtain payload
@@ -145,7 +146,7 @@ conceptual competitor; `minisign` and OpenBSD's `signify` are the closest
 tooling. RFC 8785 is the standards-track answer this design routes around.
 
 What sigil offers instead: a payload you can still read, immunity to
-whitespace/CRLF/re-formatting, safety for arbitrary binary including embedded
+whitespace and line folding, safety for arbitrary binary including embedded
 JSON, and a verifier with essentially no dependencies.
 
 ## Build and test
