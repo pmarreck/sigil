@@ -42,11 +42,11 @@
 
 /* sysexits.h conventions, spelled out so scripts can rely on them. */
 #define EX_OK        0
-#define EX_REJECTED  1   /* the answer is "no": bad signature, wrong passphrase */
 #define EX_USAGE     64
 #define EX_NOINPUT   66
 #define EX_DATAERR   65  /* the input is the wrong kind of thing (a keyfile, not a bundle) */
 #define EX_IOERR     74
+#define EX_NOPERM    77
 
 /* Internal sentinel, never a process exit code: the parser handled --help or
  * --about itself and the subcommand should stop without doing any work. Kept
@@ -344,7 +344,8 @@ static int usage(FILE *out) {
 		"\n"
 		"Exit codes: 0 verified; 1 NOT AUTHENTIC (the signature does not check\n"
 		"out); 64 usage; 65 the input is not a well-formed envelope; 66 missing\n"
-		"input; 70 internal error; 74 I/O; 75 temporary failure, retry may work.\n"
+		"input; 70 internal error; 74 I/O; 75 temporary failure, retry may work;\n"
+		"77 key or recovery bundle authentication failed.\n"
 		"Only 1 ever means a document was rejected on its merits.\n");
 	return EX_USAGE;
 }
@@ -584,7 +585,7 @@ static int cmd_sign(int argc, char *argv[]) {
 	if (r != SIGIL_OK) {
 		fprintf(stderr, "sigil: %s%s%s cannot sign: %s\n", C_BAD, mark_bad(), C_OFF,
 			sigil_sign_strerror(r));
-		status = (r == SIGIL_ERR_AUTH_FAILED) ? EX_REJECTED : EX_IOERR;
+		status = (r == SIGIL_ERR_AUTH_FAILED) ? EX_NOPERM : EX_IOERR;
 		goto done;
 	}
 
@@ -787,7 +788,7 @@ static int cmd_pubkey(int argc, char *argv[]) {
 		fprintf(stderr, "sigil: cannot read a public key from %s: %s\n", src,
 			o.key ? sigil_sign_strerror(r) : sigil_strerror(r));
 		free(raw);
-		return (o.key && r == SIGIL_ERR_AUTH_FAILED) ? EX_REJECTED : EX_USAGE;
+		return (o.key && r == SIGIL_ERR_AUTH_FAILED) ? EX_NOPERM : EX_USAGE;
 	}
 	free(raw);
 
@@ -875,7 +876,7 @@ static int cmd_hot_bundle(int argc, char *argv[]) {
 	if (r != SIGIL_OK) {
 		fprintf(stderr, "sigil: %s%s%s cannot open %s: %s\n", C_BAD, mark_bad(), C_OFF,
 			o.positional, sigil_sign_strerror(r));
-		if (r == SIGIL_ERR_AUTH_FAILED) status = EX_REJECTED;
+		if (r == SIGIL_ERR_AUTH_FAILED) status = EX_NOPERM;
 		else if (r == SIGIL_ERR_NOT_HOT_BUNDLE || r == SIGIL_ERR_MALFORMED_KEYFILE ||
 		         r == SIGIL_ERR_UNSUPPORTED_KEYFILE) status = EX_DATAERR;
 		else status = EX_IOERR;

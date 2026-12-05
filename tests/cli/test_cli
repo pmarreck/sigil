@@ -294,7 +294,7 @@ assert_stderr_matches 'not a hot bundle' "hot-bundle open says why it refused th
 	"$SIGIL" hot-bundle open "$HOT" --passphrase-file "$PW"
 assert_stdout_empty "a refused keyfile yields no output at all" \
 	"$SIGIL" hot-bundle open "$HOT" --passphrase-file "$PW"
-assert_status 1 "hot-bundle open with the wrong passphrase is rejected" \
+assert_status 77 "hot-bundle open with the wrong passphrase returns 77" \
 	"$SIGIL" hot-bundle open "$BUNDLE" --passphrase-file "$HOTPW_WRONG"
 assert_stdout_empty "a wrong passphrase yields no output at all" \
 	"$SIGIL" hot-bundle open "$BUNDLE" --passphrase-file "$HOTPW_WRONG"
@@ -510,7 +510,7 @@ assert_stderr_matches 'signature does not verify' \
 assert_status 1 "an envelope signed by another key is rejected" \
 	"$SIGIL" verify "$ENV" --pubkey "$WORK/other.key.pub"
 
-assert_status 1 "signing with the wrong passphrase is rejected (exit 1)" \
+assert_status 77 "signing with the wrong passphrase returns 77" \
 	"$SIGIL" sign "$DOC" --key "$KEY" --passphrase-file "$WORK/pw2"
 
 # Handing verify the wrong kind of file must fail clearly, not confusingly.
@@ -754,7 +754,7 @@ fi
 
 # Deriving from the keyfile means decrypting it, so a wrong passphrase must be
 # refused rather than answered.
-assert_status 1 "pubkey --key with the wrong passphrase is refused" \
+assert_status 77 "pubkey --key with the wrong passphrase returns 77" \
 	"$SIGIL" pubkey --key "$KEY" --passphrase-file "$WORK/pw2"
 # ...while the sibling .pub file remains the passphrase-free path.
 assert_status 0 "pubkey --pubkey needs no passphrase" \
@@ -842,7 +842,7 @@ fi
 # truncation used to accept.
 NEARPW="$WORK/nearpw"
 { head -c 1500 "$LONGPW"; printf 'DIVERGES-HERE'; } > "$NEARPW"
-assert_status 1 "a passphrase agreeing on the first 1023 chars is still rejected" \
+assert_status 77 "a passphrase agreeing on the first 1023 chars still returns 77" \
 	"$SIGIL" pubkey --key "$LONGKEY" --passphrase-file "$NEARPW"
 
 # Removing the 1024-byte cap replaced it with an unbounded malloc loop over

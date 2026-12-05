@@ -36,6 +36,7 @@ const EX_NOINPUT: i32 = 66;
 const EX_SOFTWARE: i32 = 70;
 const EX_IOERR: i32 = 74;
 const EX_TEMPFAIL: i32 = 75;
+const EX_NOPERM: i32 = 77;
 
 /// A license is bytes; this is mercy.
 const MAX_INPUT: usize = 16 * 1024 * 1024;
@@ -417,7 +418,8 @@ writes there. Anything after '--' is treated as a path, never a switch.
 
 Exit codes: 0 verified; 1 NOT AUTHENTIC (the signature does not check
 out); 64 usage; 65 the input is not a well-formed envelope; 66 missing
-input; 70 internal error; 74 I/O; 75 temporary failure, retry may work.
+input; 70 internal error; 74 I/O; 75 temporary failure, retry may work;
+77 key or recovery bundle authentication failed.
 Only 1 ever means a document was rejected on its merits.
 ";
 
@@ -838,7 +840,7 @@ fn cmd_sign(args: &[Vec<u8>], ui: &mut Ui) -> i32 {
 			b"\n",
 		]);
 		return if r == abi::SIGIL_ERR_AUTH_FAILED {
-			EX_REJECTED
+			EX_NOPERM
 		} else {
 			EX_IOERR
 		};
@@ -1133,7 +1135,7 @@ fn cmd_pubkey(args: &[Vec<u8>], ui: &mut Ui) -> i32 {
 			b"\n",
 		]);
 		return if o.key.is_some() && r == abi::SIGIL_ERR_AUTH_FAILED {
-			EX_REJECTED
+			EX_NOPERM
 		} else {
 			EX_USAGE
 		};
@@ -1273,7 +1275,7 @@ fn cmd_hot_bundle(args: &[Vec<u8>], ui: &mut Ui) -> i32 {
 			b"\n",
 		]);
 		return match r {
-			abi::SIGIL_ERR_AUTH_FAILED => EX_REJECTED,
+			abi::SIGIL_ERR_AUTH_FAILED => EX_NOPERM,
 			abi::SIGIL_ERR_NOT_HOT_BUNDLE
 			| abi::SIGIL_ERR_MALFORMED_KEYFILE
 			| abi::SIGIL_ERR_UNSUPPORTED_KEYFILE => EX_DATAERR,

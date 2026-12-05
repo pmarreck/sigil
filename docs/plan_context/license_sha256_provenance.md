@@ -83,6 +83,13 @@ attachment or allow activation to resolve the grant from verified content and
 return the stored envelope with its certificate. The latter would require the
 app to adopt the returned license and certificate together.
 
+On 2026-12-04 the owner chose re-emailing the stored attachment for recovery
+and specified that license verification should tolerate whitespace edits and
+reject other changes. This supersedes the recovery question above. The
+activation binding remains on the exact issuer-recorded bytes. The new
+verification rules need a shared issuer and consumer qualification that
+covers whitespace inside both encoded fields and rejects other changes.
+
 ## Open, tracked by commerce as HASH1
 
 - An independently checked equivalent-envelope matrix (noise, reordering,

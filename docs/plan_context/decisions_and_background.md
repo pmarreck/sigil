@@ -115,3 +115,33 @@ Security argument: normalization runs BEFORE verification and the signature
 covers the *decoded* bytes, so a normalization bug can only cause a false
 rejection, never a false acceptance. Availability risk, not authenticity risk.
 
+## Cryptographic migration review (2026-12-04)
+
+The October fixed-width SAT result gives a subexponential algorithm. Boolean
+P versus NP remains open. The November lattice research is a separate result.
+NIST and the UK NCSC assessed it and continue to support the deployed
+post-quantum standards. The December 2 U.S. joint statement urges faster
+migration and assesses that recent advances pose no immediate widespread
+threat to deployed cryptography. None of the cited public results demonstrates
+a practical Ed25519 forgery.
+
+- [Clay Mathematics Institute](https://www.claymath.org/millennium/p-vs-np/)
+- [OpenAI ETH preprint and artifacts](https://github.com/openai/math/tree/main/preprints/The-Exponential-Time-Hypothesis-is-False-October-25-2026)
+- [December 2 U.S. joint statement](https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662453/joint-statement-from-oncd-nsa-and-cisa-on-recent-advances-in-cryptographic-and/)
+- [NIST assessment](https://www.nist.gov/pqc/nist-statement-implications-recent-research-cryptographic-security)
+- [UK NCSC assessment](https://www.ncsc.gov.uk/news/ncsc-statement-on-recent-post-quantum-cryptography-research)
+
+Proposed pre-release posture: qualify a way to replace the embedded trust
+profile before committing to long-lived offline licenses or a production
+update root. Rehearse how an offline client installs an authenticated
+replacement if its Ed25519 update key is already untrustworthy. Use synthetic
+keys to prove that profile selection is pinned by the verifier, old-only
+signatures fail after cutover, and valid entitlements can be reissued with
+their matching installation certificates. Evaluate standardized ML-DSA and
+an AND hybrid. Check artifact size, printable-binary transport, signer
+custody, and cold restore against actual product targets. Keep the founding
+beta's separate, short-lived trust decision with its existing owner approvals.
+
+- [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final)
+- [Composite ML-DSA security analysis](https://www.rfc-editor.org/rfc/rfc10073.html#section-9.2)
+
