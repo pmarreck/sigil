@@ -156,3 +156,7 @@ $ ./test       # Zig unit tests + symbol separation + CLI surface
 
 See `docs/DESIGN.md` for the envelope format and the recorded revocation and
 key-custody decisions, and `PLAN.md` for what is next.
+
+## License
+
+Sigil is licensed under the [MIT License](LICENSE).
