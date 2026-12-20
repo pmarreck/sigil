@@ -10,7 +10,8 @@ const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll(
 const [out, wasm, pbLicense] = process.argv.slice(2)
 const md = read('README.md')
 const lead = md.split('\n\n')[2].replaceAll('\n',' ')
-const wire = md.split(') represents\n')[1].split('\n\n')[0]
+const description = md.split('\n\n').find(p => p.startsWith('[Printable-binary]'))
+const [, pbUrl, wire] = description.match(/^\[Printable-binary\]\((https:\/\/github\.com\/[\w.-]+\/[\w.-]+)\) (.+)$/s)
 const envelope = md.match(/^\{"data".+$/m)[0]
 const key = md.match(/^sigil-pubkey-v1 .+$/m)[0]
 const example = md.split('```console\n')[1].split('\n```')[0]
@@ -48,7 +49,7 @@ const parts = {
   REPO:repo, URL:'https://pmarreck.github.io/sigil/',
   META:JSON.stringify({schema:1,kind:'guide',title:'Sigil',language:'en',sources:[repo+'/blob/yolo/README.md']}).replaceAll('<','\\u003c'),
   LEAD:escape(lead).replaceAll('"','&quot;'),
-  WIRE:'Printable-binary represents '+escape(wire).replaceAll('`','').replaceAll('**',''),
+  PBURL:pbUrl, WIRE:escape(wire).replaceAll('`','').replaceAll('**',''),
   KEY:escape(key), ENVELOPE:escape(envelope), MESSAGE:escape(run.stdout), CONSOLE:escape(example),
   SEAL:seal.replaceAll('\n',''), ICON:icon,
   LICENSE:escape(['LICENSE',pbLicense,'site/Zig-LICENSE'].map(read).join('\n')),

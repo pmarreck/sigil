@@ -6,6 +6,12 @@ const path = join(process.argv[2], 'README.html')
 assert.ok(existsSync(path), 'the site must provide a standalone README.html')
 const html = readFileSync(path, 'utf8')
 const readme = readFileSync('README.md','utf8')
+const project = 'https://github.com/pmarreck/printable_binary'
+assert.ok(readme.includes('[Printable-binary](' + project + ')'), 'README must link to the canonical printable-binary repository')
+const linked = '<a href="' + project + '">printable-binary</a>'
+const page = html.toLowerCase()
+assert.equal(page.split(linked).length - 1, 2, 'link the envelope and runtime mentions')
+assert.ok(!page.replaceAll(linked, '').includes('printable-binary'), 'no unlinked mentions')
 const key = readme.match(/^sigil-pubkey-v1 .+$/m)[0]
 const original = readme.match(/^\{"data".+$/m)[0]
 const message = readme.split('sigil verify license.sigil --pubkey demo.pub\n')[1].split('✓ verified')[0]

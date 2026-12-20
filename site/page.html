@@ -119,7 +119,7 @@ pre{font-size:13px;padding:12px}
 <p class="note" id="hint">Edit the sample text above, including spaces. Sigil checks each edit locally in WebAssembly. Use test data only.</p>
 <section id="wire">
 <div class="row"><h2>Inside the envelope</h2><label class="toggle"><input type="checkbox" id="fold" disabled>Fold lines like email</label></div>
-<p>@@WIRE@@</p>
+<p><a href="@@PBURL@@">Printable-binary</a> @@WIRE@@</p>
 <pre><code id="envelope">@@ENVELOPE@@</code></pre>
 <details><summary>Public verification key</summary><pre><code id="key">@@KEY@@</code></pre>
 <p>This public fixture demonstrates signature verification only. The key and signature stay fixed while you edit.</p></details>
@@ -132,7 +132,7 @@ pre{font-size:13px;padding:12px}
 </main>
 <footer><span>Sigil / Ed25519</span><a href="#demo">Back to the message ↑</a></footer>
 <details><summary>Runtime and licenses</summary>
-<p>This page bundles the Zig verifier and printable-binary. It runs offline and contains no signing key. You can save the HTML file and open it again without a connection.</p>
+<p>This page bundles the Zig verifier and <a href="@@PBURL@@">printable-binary</a>. It runs offline and contains no signing key. You can save the HTML file and open it again without a connection.</p>
 <pre>@@LICENSE@@</pre></details>
 <script type="application/octet-stream" id="wasm">@@WASM@@</script>
 <script>

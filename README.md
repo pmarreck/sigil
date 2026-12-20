@@ -35,7 +35,7 @@ edit. Use your own trusted public key for real documents.
 sigil-pubkey-v1 rP⎋LHȕǰoFZǍĵšŞė⁎꞉ȵ꞊.ṾǧĥğU¡4¶XťĐh
 ```
 
-[Printable-binary](https://github.com/pmarreck/printable-binary) represents
+[Printable-binary](https://github.com/pmarreck/printable_binary) represents
 payload spaces and newlines with visible glyphs such as `␣` and `¶`. This
 lets Sigil ignore transport whitespace, including CRLF, while preserving
 every byte of the original document. Keep the field order and encoded text
