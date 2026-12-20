@@ -126,7 +126,8 @@ v = "1"
 <p class="note" id="hint">Edit the sample text above, including spaces. Sigil checks each edit locally in WebAssembly. Use test data only.</p>
 <section id="wire">
 <div class="row"><h2>Inside the envelope</h2><label class="toggle"><input type="checkbox" id="fold" disabled>Fold lines like email</label></div>
-<p>Printable-binary represents payload spaces and newlines with visible glyphs such as ␣ and ¶. This
+<p><a href="https://github.com/pmarreck/printable_binary">Printable-binary</a> represents
+payload spaces and newlines with visible glyphs such as ␣ and ¶. This
 lets Sigil ignore transport whitespace, including CRLF, while preserving
 every byte of the original document. Keep the field order and encoded text
 intact. Even an extra space in the decoded message changes what was signed.</p>
@@ -149,7 +150,7 @@ v = "1"
 </main>
 <footer><span>Sigil / Ed25519</span><a href="#demo">Back to the message ↑</a></footer>
 <details><summary>Runtime and licenses</summary>
-<p>This page bundles the Zig verifier and printable-binary. It runs offline and contains no signing key. You can save the HTML file and open it again without a connection.</p>
+<p>This page bundles the Zig verifier and <a href="https://github.com/pmarreck/printable_binary">printable-binary</a>. It runs offline and contains no signing key. You can save the HTML file and open it again without a connection.</p>
 <pre>MIT License
 
 Copyright (c) 2026 Peter Marreck
