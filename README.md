@@ -5,9 +5,10 @@
 Verify readable licenses offline, even after email wraps the lines. Sign
 files with Sigil’s Ed25519 CLI or embed the verifier in C, Zig or Rust.
 
-The [public example below](#public-test-vector) prints all six signed fields.
-Change the major version from 1 to 2 and the same command exits with status 1
-and writes no payload.
+[Try the verifier in your browser](https://pmarreck.github.io/sigil/README.html).
+Change the major version from 1 to 2 to see the signature fail, or fold the
+envelope across lines to see it still pass. The CLI prints all six signed
+fields for the [original example](#public-test-vector).
 
 ```console
 $ sigil verify license.sigil --pubkey demo.pub
