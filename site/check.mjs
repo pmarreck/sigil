@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict'
+import {readFileSync, existsSync} from 'node:fs'
+import {join} from 'node:path'
+
+const path = join(process.argv[2], 'README.html')
+assert.ok(existsSync(path), 'the site must provide a standalone README.html')
+const html = readFileSync(path, 'utf8')
+const readme = readFileSync('README.md','utf8')
+const key = readme.match(/^sigil-pubkey-v1 .+$/m)[0]
+const original = readme.match(/^\{"data".+$/m)[0]
+const message = readme.split('sigil verify license.sigil --pubkey demo.pub\n')[1].split('✓ verified')[0]
+assert.equal(Buffer.byteLength(message), 156)
+assert.ok(html.includes(message) && html.includes(key) && html.includes(original))
+assert.equal(html.match(/id="frontmatter"/g)?.length,1)
+assert.equal(JSON.parse(html.match(/id="frontmatter">(.+?)<\/script>/)[1]).kind, 'guide')
+const wasm = Buffer.from(html.match(/id="wasm">(.+?)<\/script>/)[1], 'base64')
+const mod = new WebAssembly.Module(wasm)
+assert.deepEqual(WebAssembly.Module.imports(mod), [])
+const kernel = new WebAssembly.Instance(mod).exports
+assert.deepEqual(Object.keys(kernel).sort(), ['buffer','capacity','encode','memory','verify'])
+const view = new Uint8Array(kernel.memory.buffer, kernel.buffer(), kernel.capacity())
+// @big_o {"function":"check.verify","id":"fixture","n":"input bytes","work":"bytes supplied","model":"O(n)"}
+function verify(text, pub = key) {
+  const bytes = Buffer.from(text)
+  view.set(bytes)
+  view.set(Buffer.from(pub), bytes.length)
+  return kernel.verify(bytes.length, Buffer.byteLength(pub))
+}
+assert.equal(verify(original), 1)
+assert.equal(verify(original.replace('peter', 'peter\r\n\t\u2003')), 1)
+assert.equal(verify(original.replace('peter', 'peteR')), 0)
+assert.equal(verify(original.replace('Ed25519', 'Ed25518')), 0)
+assert.equal(verify(original, key.replace('rP','zP')), 0)
+assert.equal(verify(''), 0)
+assert.equal(kernel.verify(0xffffffff, 1), 0)
+assert.equal(kernel.verify(1, 0xffffffff), 0)
+assert.equal(kernel.encode(view.length + 1), -1)
+view.set(Buffer.from(message))
+assert.equal(Buffer.from(view.subarray(0,kernel.encode(156))).toString(), JSON.parse(original).data)
+for(let n = 1; n <= 4096; n *= 2) {
+  view.fill(97, 0, n)
+  assert.equal(kernel.encode(n), n)
+  assert.ok(view.subarray(0,n).every(b => b === 97))
+  assert.equal(verify(original.replace('peter','a'.repeat(n))), 0)
+}
+assert.equal(verify(original), 1)
+console.log('README verifier controls passed')

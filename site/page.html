@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>@@TITLE@@</title>
+<meta name="description" content="@@LEAD@@">
+<link rel="canonical" href="@@URL@@README.html">
+<link rel="icon" href="icon.png" type="image/png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:title" content="@@TITLE@@">
+<meta property="og:type" content="website">
+<meta property="og:url" content="@@URL@@README.html">
+<meta property="og:description" content="@@LEAD@@">
+<meta property="og:image" content="@@URL@@preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="@@ALT@@">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="@@TITLE@@">
+<meta name="twitter:description" content="@@LEAD@@">
+<meta name="twitter:image" content="@@URL@@preview.png">
+<meta name="twitter:image:alt" content="@@ALT@@">
+<script type="application/json" id="frontmatter">@@META@@</script>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172d39;--muted:#47606b;--rule:#c3ccc7;--mint:#c5f7da;--green:#00654c;--mono:"Berkeley Mono",ui-monospace,"DejaVu Sans Mono",monospace}
+body{background:#faf9f3;color:var(--ink);max-width:1160px;padding:0 4vw;margin:auto;font:17px/1.55 system-ui,sans-serif}
+a{color:inherit;text-underline-offset:4px}
+a:hover{color:var(--green)}
+header,footer,.row,nav,.actions,.brand{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header,footer,.row{justify-content:space-between}
+header{padding:20px 0;border-bottom:1px solid var(--rule)}
+.brand{gap:10px;font-size:25px;font-weight:800;letter-spacing:-1px}
+nav,footer{font-size:14px;font-weight:600}
+nav{gap:24px}
+h1,h2,p{margin:0}
+h1{font:normal clamp(44px,6.2vw,82px)/1.05 Georgia,serif;letter-spacing:-.054em;margin:34px 0 16px}
+h1 em{color:var(--green)}
+.lead{max-width:810px;color:var(--muted);font-size:clamp(16px,1.4vw,19px)}
+#demo{margin:30px 0 14px;display:grid;grid-template-columns:1.45fr 1fr;border:1px solid var(--ink);border-radius:16px;overflow:hidden}
+.editor{min-width:0;padding:24px;background:#132c40;color:white}
+.tag,pre,code,textarea,#count{font-family:var(--mono)}
+.tag,#count{font-size:13px}
+.tag{text-transform:uppercase;font-weight:700;letter-spacing:.1em}
+#count{color:#c3dbe8}
+textarea{display:block;color:#f7fcff;caret-color:#fff3aa;background:#0d2333;width:100%;font-size:16px;line-height:1.6;padding:14px;margin:16px 0;border:1px solid #4d6979;border-radius:8px;resize:vertical;min-height:190px}
+textarea:disabled{opacity:1}
+button,summary,input[type=checkbox],.toggle{cursor:pointer}
+button{color:white;background:transparent;padding:10px 16px;font:600 15px/1.4 system-ui;border:1px solid #7994a3;border-radius:7px;min-height:44px}
+#edit{color:#102f37;background:var(--mint);border-color:transparent}
+#edit:hover{background:#e4fff0}
+button:hover{background:#224961}
+button:disabled,.toggle:has(:disabled){cursor:default;opacity:.55}
+:focus-visible{outline:3px solid #e99a2a;outline-offset:3px}
+#result{--tone:var(--green);background-color:#def4e6;color:var(--tone);background-image:radial-gradient(#27765721 .9px,transparent 1px);background-size:10px 10px;display:flex;align-items:center;justify-content:center;text-align:center;flex-direction:column;padding:24px}
+#result[data-state=invalid]{--tone:#982e22;background-color:#ffe5d9}
+#result[data-state=static]{--tone:#44576a;background:#e9edf1}
+#seal{width:148px;height:148px;margin-bottom:14px;flex-shrink:0}
+#cross,[data-state=invalid] #check{display:none}
+[data-state=invalid] #cross{display:inline}
+[data-state=static] #seal{display:none}
+#status{display:block;font-size:clamp(24px,2.45vw,33px);font-weight:750;letter-spacing:-.045em;line-height:1.2}
+#explanation{font-size:16px;max-width:295px;margin:10px auto 0}
+.note{font-size:14px;color:var(--muted)}
+#wire,#cli{border-top:1px solid var(--rule);margin-top:26px;padding-top:20px}
+h2{font-size:26px;letter-spacing:-.04em;line-height:1.25}
+section p{max-width:760px;margin-top:10px}
+.toggle{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600;min-height:44px}
+input{accent-color:var(--green);width:20px;height:20px;margin:0}
+pre,code{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+pre{padding:18px;background:#f0f0e9;border:1px solid #d8ddd5;border-radius:8px;line-height:1.6}
+#envelope{display:block;min-height:90px}
+summary{font-weight:600;padding:10px 0}
+footer{padding:24px 0;margin-top:28px;border-top:1px solid var(--rule)}
+@media(max-width:850px){
+#demo{grid-template-columns:1fr}
+#result{flex-direction:row;gap:18px;text-align:left;justify-content:flex-start}
+#seal{width:80px;height:80px;margin:0}
+#explanation{margin:5px 0 0;max-width:none;font-size:14px}
+nav{gap:14px}
+}
+@media(max-width:540px){
+body{font-size:16px}
+header{padding:14px 0}
+nav{font-size:13px;gap:12px}
+.brand{font-size:21px;gap:6px}
+h1{margin:22px 0 12px}
+#demo{margin-top:20px}
+.editor,#result{padding:16px}
+textarea{font-size:16px;line-height:1.4;padding:10px;height:14em}
+#seal{width:58px;height:58px}
+.actions{gap:10px}
+button{padding:9px 12px}
+.row{gap:6px}
+pre{font-size:13px;padding:12px}
+}
+</style>
+</head>
+<body>
+<header><div class="brand">@@ICON@@ Sigil</div>
+<nav><a href="#wire">Envelope</a><a href="#cli">CLI</a><a href="@@REPO@@">GitHub ↗</a></nav></header>
+<main>
+<h1>Change a byte. <em>Check the seal.</em></h1>
+<p class="lead">@@LEAD@@</p>
+<section aria-label="Try verification" id="demo">
+<div class="editor">
+<div class="row"><label class="tag" for="message">Signed message</label><span id="count">Example</span></div>
+<textarea disabled autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="1024" id="message" aria-describedby="hint" rows="7">@@MESSAGE@@</textarea>
+<div class="actions"><button type="button" disabled id="edit">Change 1 → 2</button><button type="button" disabled id="reset">Reset</button></div>
+</div>
+<div id="result" data-state="static">
+<div id="seal" aria-hidden="true"></div>
+<div role="status" aria-atomic="true"><output id="status" for="message fold">Static example</output>
+<p id="explanation">The original verifies with the public test key. Enable JavaScript and WebAssembly to try edits.</p></div>
+</div>
+</section>
+<p class="note" id="hint">Edit the sample text above, including spaces. Sigil checks each edit locally in WebAssembly. Use test data only.</p>
+<section id="wire">
+<div class="row"><h2>Inside the envelope</h2><label class="toggle"><input type="checkbox" id="fold" disabled>Fold lines like email</label></div>
+<p>@@WIRE@@</p>
+<pre><code id="envelope">@@ENVELOPE@@</code></pre>
+<details><summary>Public verification key</summary><pre><code id="key">@@KEY@@</code></pre>
+<p>This public fixture demonstrates signature verification only. The key and signature stay fixed while you edit.</p></details>
+</section>
+<section id="cli"><h2>Verify from the command line</h2>
+<p>Save the original envelope as <code>license.sigil</code> and its key as <code>demo.pub</code>. The CLI prints the verified message to stdout and the status to stderr.</p>
+<pre><code>@@CONSOLE@@</code></pre>
+<p><a href="@@REPO@@#build-and-use">Build Sigil</a> · <a href="@@REPO@@/blob/yolo/docs/DESIGN.md">Read the format specification</a></p>
+</section>
+</main>
+<footer><span>Sigil / Ed25519</span><a href="#demo">Back to the message ↑</a></footer>
+<details><summary>Runtime and licenses</summary>
+<p>This page bundles the Zig verifier and printable-binary. It runs offline and contains no signing key. You can save the HTML file and open it again without a connection.</p>
+<pre>@@LICENSE@@</pre></details>
+<script type="application/octet-stream" id="wasm">@@WASM@@</script>
+<script>
+document.getElementById('seal').innerHTML = '<svg viewBox="-100 -100 200 200">@@SEAL@@</svg>'
+@@SCRIPT@@
+</script>
+</body></html>

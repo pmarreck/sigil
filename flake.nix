@@ -317,6 +317,38 @@
 
         packages.sigil-zig = self.packages.${system}.default;
 
+        # The browser only needs the Zig verifier and the pinned glyph map.
+        # Keep the compiler stage independent of prose and the HTML template.
+        packages.readme-wasm = pkgs.runCommand "sigil-readme-wasm" {
+          nativeBuildInputs = [ zigPkg ];
+        } ''
+          export HOME=$TMPDIR
+          mkdir -p "$out"
+          zig build-exe -target wasm32-freestanding -O ReleaseSmall -fno-entry \
+            --export=buffer --export=capacity --export=encode --export=verify \
+            --dep sigil --dep printable_binary -Mroot=${./site/verifier.zig} \
+            --dep printable_binary -Msigil=${./src}/lib.zig \
+            --dep character_map.txt -Mprintable_binary=${printable-binary}/src/zig/printable_binary.zig \
+            -Mcharacter_map.txt=${printable-binary}/character_map.txt \
+            -femit-bin="$out/verify.wasm"
+        '';
+
+        # Embed the checked public example and the real verifier in one file.
+        # Node runs the browser module at build time. resvg rasterizes just
+        # the tab icon and social card. Neither tool ships with the page.
+        packages.readme = pkgs.runCommand "sigil-readme" {
+          nativeBuildInputs = [ pkgs.nodejs pkgs.resvg self.packages.${system}.default ];
+        } ''
+          ln -s ${./README.md} README.md
+          ln -s ${./LICENSE} LICENSE
+          ln -s ${./site} site
+          mkdir "$out"
+          node site/generate.mjs "$out" ${self.packages.${system}.readme-wasm}/verify.wasm ${printable-binary}/LICENSE
+          resvg --skip-system-fonts --width 180 icon.svg "$out/icon.png"
+          resvg --skip-system-fonts --use-fonts-dir ${pkgs.dejavu_fonts}/share/fonts/truetype preview.svg "$out/preview.png"
+          node site/check.mjs "$out"
+        '';
+
         # The Rust implementation, held to the Zig one by tests/differential.
         # It installs the same headers as the Zig package, but follows Rust's
         # rule of one Rust static library per program: every Rust staticlib
@@ -631,6 +663,7 @@
             SIGIL_ZIG_UNIT_TESTS_OUT = self.packages.${system}.zig-unit-test-results;
             SIGIL_MACOS_ARCHIVE_OUT = self.packages.${system}.macos-archive-results;
             SIGIL_VERIFY_LIB_OUT = self.packages.${system}.verify-lib-results;
+            SIGIL_README_OUT = self.packages.${system}.readme;
             nativeBuildInputs = [ zigPkg pkgs.bash pkgs.jq pkgs.shellcheck pkgs.clang-tools pkgs.openssl pkgs.zbar pkgs.poppler-utils pkgs.qpdf pkgs.xxd pkgs.fd pkgs.cargo pkgs.pkg-config pbCli ]
               # lld: the differential suites link the archives with GNU ld and lld.
               ++ pkgs.lib.optionals pkgs.stdenv.isLinux [ pkgs.lld ];

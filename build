@@ -60,7 +60,8 @@ elif command -v nix >/dev/null 2>&1; then
 	run nix build --no-link "$@" .#default .#sigil-rust .#sigil-c-on-rust \
 		.#sigil-rust-cli-on-zig .#sigil-rust-cli-on-rust .#mecha-policy-zig \
 		.#zig-consumer-results .#zig-unit-test-results .#macos-archive-results \
-		.#verify-lib-results
+		.#verify-lib-results .#readme
+	run nix build .#readme --out-link .nix-out/readme
 	run nix build --out-link "$NIX_OUT" "$@"
 	link_output bin/sigil
 	# Link EVERY archive the flake produces. tests/test_no_signing_symbols

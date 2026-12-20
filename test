@@ -174,6 +174,10 @@ QUEUE_NAMES=()
 QUEUE_CMDS=()
 queue() { QUEUE_NAMES+=("$1"); QUEUE_CMDS+=("$2"); }
 
+# The derivation runs the native CLI and the embedded WebAssembly controls.
+README_OUT="${SIGIL_README_OUT:-$SCRIPT_DIR/.nix-out/readme}"
+queue "Interactive README" "test -s '$README_OUT/README.html' && cmp '$README_OUT/README.html' '$README_OUT/index.html' && echo '1 passed'"
+
 # Zig unit tests: the zig-unit-test-results package runs them in the Nix
 # sandbox once per change to the Zig sources, and ./build links its record.
 # This reports that run: its log (`--summary all` emits "N/N tests passed",
