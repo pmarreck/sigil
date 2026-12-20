@@ -7,8 +7,10 @@ files with Sigil’s Ed25519 CLI or embed the verifier in C, Zig or Rust.
 
 [Try the verifier in your browser](https://pmarreck.github.io/sigil/README.html).
 Change the major version from 1 to 2 to see the signature fail, or fold the
-envelope across lines to see it still pass. The CLI prints all six signed
-fields for the [original example](#public-test-vector).
+envelope across lines to see it still pass. Choose **Edit envelope** to try
+your own line breaks or remove a field. **Current output** shows the CLI
+exit code and any verified text. **Reset** restores the
+[original example](#public-test-vector).
 
 ```console
 $ sigil verify license.sigil --pubkey demo.pub
@@ -58,7 +60,11 @@ sigil verify examples/demo/license.sigil --pubkey examples/demo/demo.key.pub
 
 The bundled demo uses a separate JSON fixture. To build the offline
 interactive README, run `nix build .#readme --out-link .nix-out/readme`
-and open `.nix-out/readme/README.html`.
+and open `.nix-out/readme/README.html`. The build compiles the Elm interface,
+runs its tests and elm-review, and compares the WebAssembly verifier with
+the native CLI. With Chromium and Node.js on your path, run
+`node tests/browser.mjs` to check the generated page at desktop and phone
+sizes, including offline editing and the script-free fallback.
 
 To sign a document, start in a private directory with a file named
 `license.toml`. Key generation prompts for a passphrase.

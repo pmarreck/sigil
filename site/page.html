@@ -27,19 +27,22 @@
 *{box-sizing:border-box}
 :root{--ink:#172d39;--muted:#47606b;--rule:#c3ccc7;--mint:#c5f7da;--green:#00654c;--mono:"Berkeley Mono",ui-monospace,"DejaVu Sans Mono",monospace}
 body{background:#faf9f3;color:var(--ink);max-width:1160px;padding:0 4vw;margin:auto;font:17px/1.55 system-ui,sans-serif}
-a{color:inherit;text-underline-offset:4px}
+a{color:inherit;text-underline-offset:4px;cursor:pointer}
 a:hover{color:var(--green)}
 header,footer,.row,nav,.actions,.brand{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 header,footer,.row{justify-content:space-between}
 header{padding:20px 0;border-bottom:1px solid var(--rule)}
 .brand{gap:10px;font-size:25px;font-weight:800;letter-spacing:-1px}
+.icon{width:32px;height:32px;background:url("@@MARK@@") center/contain no-repeat}
 nav,footer{font-size:14px;font-weight:600}
 nav{gap:24px}
 h1,h2,p{margin:0}
 h1{font:normal clamp(44px,6.2vw,82px)/1.05 Georgia,serif;letter-spacing:-.054em;margin:34px 0 16px}
 h1 em{color:var(--green)}
 .lead{max-width:810px;color:var(--muted);font-size:clamp(16px,1.4vw,19px)}
-#demo{margin:30px 0 14px;display:grid;grid-template-columns:1.45fr 1fr;border:1px solid var(--ink);border-radius:16px;overflow:hidden}
+.workspace{margin-top:30px}
+.workspace>*{min-width:0}
+#demo{margin:0 0 14px;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);border:1px solid var(--ink);border-radius:16px;overflow:hidden}
 .editor{min-width:0;padding:24px;background:#132c40;color:white}
 .tag,pre,code,textarea,#count{font-family:var(--mono)}
 .tag,#count{font-size:13px}
@@ -47,33 +50,58 @@ h1 em{color:var(--green)}
 #count{color:#c3dbe8}
 textarea{display:block;color:#f7fcff;caret-color:#fff3aa;background:#0d2333;width:100%;font-size:16px;line-height:1.6;padding:14px;margin:16px 0;border:1px solid #4d6979;border-radius:8px;resize:vertical;min-height:190px}
 textarea:disabled{opacity:1}
-button,summary,input[type=checkbox],.toggle{cursor:pointer}
+button,summary,summary::marker,input[type=checkbox],.toggle{cursor:pointer}
 button{color:white;background:transparent;padding:10px 16px;font:600 15px/1.4 system-ui;border:1px solid #7994a3;border-radius:7px;min-height:44px}
 #edit{color:#102f37;background:var(--mint);border-color:transparent}
 #edit:hover{background:#e4fff0}
-button:hover{background:#224961}
+button:enabled:hover{background:#224961}
+#switch{color:var(--green);border-color:#71958a}
+#switch:enabled:hover{background:#def4e6}
 button:disabled,.toggle:has(:disabled){cursor:default;opacity:.55}
 :focus-visible{outline:3px solid #e99a2a;outline-offset:3px}
 #result{--tone:var(--green);background-color:#def4e6;color:var(--tone);background-image:radial-gradient(#27765721 .9px,transparent 1px);background-size:10px 10px;display:flex;align-items:center;justify-content:center;text-align:center;flex-direction:column;padding:24px}
-#result[data-state=invalid]{--tone:#982e22;background-color:#ffe5d9}
-#result[data-state=static]{--tone:#44576a;background:#e9edf1}
+#result:is([data-state=invalid],[data-state=malformed]){--tone:#982e22;background-color:#ffe5d9}
+#result:is([data-state=static],[data-state=pending],[data-state=error]){--tone:#44576a;background:#e9edf1}
 #seal{width:148px;height:148px;margin-bottom:14px;flex-shrink:0}
-#cross,[data-state=invalid] #check{display:none}
-[data-state=invalid] #cross{display:inline}
-[data-state=static] #seal{display:none}
+[data-state=valid] #seal{background:url("@@GOOD@@") center/contain no-repeat}
+:is([data-state=invalid],[data-state=malformed]) #seal{background:url("@@BAD@@") center/contain no-repeat}
+:is([data-state=static],[data-state=error]) #seal{display:none}
 #status{display:block;font-size:clamp(24px,2.45vw,33px);font-weight:750;letter-spacing:-.045em;line-height:1.2}
 #explanation{font-size:16px;max-width:295px;margin:10px auto 0}
-.note{font-size:14px;color:var(--muted)}
+.note{font-size:14px;color:var(--muted);max-width:78ch}
 #wire,#cli{border-top:1px solid var(--rule);margin-top:26px;padding-top:20px}
 h2{font-size:26px;letter-spacing:-.04em;line-height:1.25}
 section p{max-width:760px;margin-top:10px}
 .toggle{display:flex;align-items:center;gap:9px;font-size:15px;font-weight:600;min-height:44px}
+.toggle:has(:enabled):hover,summary:hover{color:var(--green);background:#e4f2e9}
 input{accent-color:var(--green);width:20px;height:20px;margin:0}
 pre,code{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 pre{padding:18px;background:#f0f0e9;border:1px solid #d8ddd5;border-radius:8px;line-height:1.6}
-#envelope{display:block;min-height:90px}
-summary{font-weight:600;padding:10px 0}
+#envelope{display:block;min-height:90px;max-height:26em;overflow:auto}
+summary{font-weight:600;padding:10px 6px;min-height:46px;border-radius:6px}
+details[open]>summary{color:var(--green);background:#def4e6}
+details{margin-top:10px}
+details p{max-width:72ch}
+#payload:empty::after{content:"No payload returned";color:var(--muted)}
+:target{outline:2px solid #71958a;outline-offset:5px}
 footer{padding:24px 0;margin-top:28px;border-top:1px solid var(--rule)}
+@media(min-width:1450px){
+body{max-width:2100px;padding:0 3vw}
+.workspace{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:32px;align-items:start}
+#wire,#cli{margin:0;padding:0;border:0}
+#cli{grid-column:1/-1}
+#cli pre,footer+details pre{max-width:90ch}
+#wire{background:#fff;border:1px solid var(--rule);border-radius:16px;padding:22px}
+#wire p{font-size:16px}
+#wire .row{gap:4px}
+}
+@media(min-width:2350px){
+body{max-width:2980px}
+.workspace{grid-template-columns:minmax(0,1.55fr) repeat(2,minmax(0,1fr));gap:2vw}
+#cli{grid-column:auto;padding-top:20px}
+textarea{min-height:250px;font-size:18px}
+pre,code{font-size:16px}
+}
 @media(max-width:850px){
 #demo{grid-template-columns:1fr}
 #result{flex-direction:row;gap:18px;text-align:left;justify-content:flex-start}
@@ -87,7 +115,7 @@ header{padding:14px 0}
 nav{font-size:13px;gap:12px}
 .brand{font-size:21px;gap:6px}
 h1{margin:22px 0 12px}
-#demo{margin-top:20px}
+.workspace{margin-top:20px}
 .editor,#result{padding:16px}
 textarea{font-size:16px;line-height:1.4;padding:10px;height:14em}
 #seal{width:58px;height:58px}
@@ -99,11 +127,13 @@ pre{font-size:13px;padding:12px}
 </style>
 </head>
 <body>
-<header><div class="brand">@@ICON@@ Sigil</div>
+<div id="app"><article>
+<header><div class="brand"><span class="icon" aria-hidden="true"></span>Sigil</div>
 <nav><a href="#wire">Envelope</a><a href="#cli">CLI</a><a href="@@REPO@@">GitHub ↗</a></nav></header>
 <main>
 <h1>Change a byte. <em>Check the seal.</em></h1>
 <p class="lead">@@LEAD@@</p>
+<div class="workspace"><div class="work">
 <section aria-label="Try verification" id="demo">
 <div class="editor">
 <div class="row"><label class="tag" for="message">Signed message</label><span id="count">Example</span></div>
@@ -116,7 +146,8 @@ pre{font-size:13px;padding:12px}
 <p id="explanation">The original verifies with the public test key. Enable JavaScript and WebAssembly to try edits.</p></div>
 </div>
 </section>
-<p class="note" id="hint">Edit the sample text above, including spaces. Sigil checks each edit locally in WebAssembly. Use test data only.</p>
+<p class="note" id="hint">Use test data only. The public key stays fixed.</p>
+</div>
 <section id="wire">
 <div class="row"><h2>Inside the envelope</h2><label class="toggle"><input type="checkbox" id="fold" disabled>Fold lines like email</label></div>
 <p><a href="@@PBURL@@">Printable-binary</a> @@WIRE@@</p>
@@ -129,14 +160,13 @@ pre{font-size:13px;padding:12px}
 <pre><code>@@CONSOLE@@</code></pre>
 <p><a href="@@REPO@@#build-and-use">Build Sigil</a> · <a href="@@REPO@@/blob/yolo/docs/DESIGN.md">Read the format specification</a></p>
 </section>
-</main>
+</div></main>
 <footer><span>Sigil / Ed25519</span><a href="#demo">Back to the message ↑</a></footer>
 <details><summary>Runtime and licenses</summary>
-<p>This page bundles the Zig verifier and <a href="@@PBURL@@">printable-binary</a>. It runs offline and contains no signing key. You can save the HTML file and open it again without a connection.</p>
+<p>This page bundles Elm, the Zig verifier and <a href="@@PBURL@@">printable-binary</a>. Save the HTML file to run it offline. No signing key is included.</p>
 <pre>@@LICENSE@@</pre></details>
+</article></div>
 <script type="application/octet-stream" id="wasm">@@WASM@@</script>
-<script>
-document.getElementById('seal').innerHTML = '<svg viewBox="-100 -100 200 200">@@SEAL@@</svg>'
-@@SCRIPT@@
-</script>
+<script>@@ELM@@</script>
+<script>@@SCRIPT@@</script>
 </body></html>

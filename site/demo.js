@@ -1,81 +1,82 @@
-// The display is a plain-text message editor. Only the Wasm verifier can
-// set the live verdict. Both signature and verification key stay fixed.
-const byId = id => document.getElementById(id)
-const message = byId('message')
-const original = message.defaultValue
-const envelope = byId('envelope')
-const fixture = JSON.parse(envelope.textContent)
-const key = new TextEncoder().encode(byId('key').textContent)
-const fold = byId('fold')
-const edit = byId('edit')
-const reset = byId('reset')
-const controls = [message, edit, fold, reset]
-const desktop = () => innerWidth >= 800 && !navigator.maxTouchPoints
-
-function fallback() {
-  for (const control of controls) control.disabled = true
-  message.value = original
-  envelope.textContent = JSON.stringify(fixture)
-  fold.checked = false
-  byId('count').textContent = 'Example'
-  byId('result').dataset.state = 'static'
-  byId('status').textContent = 'Static example'
-  byId('explanation').textContent = 'Live verification is unavailable. Use the CLI example below to check this document.'
-}
-
-// @big_o {"function":"demo.start","id":"wasm_load","n":"module bytes","work":"base64 characters decoded","model":"O(n)"}
-async function start() {
-  const wasm = Uint8Array.from(atob(byId('wasm').textContent), c => c.charCodeAt(0))
-  const {instance} = await WebAssembly.instantiate(wasm, {})
-  const api = instance.exports
-  const memory = new Uint8Array(api.memory.buffer, api.buffer(), api.capacity())
+// Single-use bootstrap. Elm replaces the static article and owns the page.
+// Only the public example, local Wasm and native text selection cross here.
+;(() => {
+  const root = document.getElementById('app')
+  const read = (selector) => root.querySelector(selector).textContent
+  const flags = {
+    message: read('#message'),
+    envelope: read('#envelope'),
+    key: read('#key'),
+    lead: read('.lead'),
+    wireCopy: root.querySelector('#wire p').lastChild.textContent,
+    project: root.querySelector('#wire a').href,
+    repo: root.querySelector('nav a:last-child').href.replace(/\/$/, ''),
+    console: read('#cli pre'),
+    licenses: read('footer + details pre')
+  }
+  const app = Elm.Main.init({ node: root, flags })
+  const { request, response, editorFocus } = app.ports
   const encoder = new TextEncoder()
-  const decoder = new TextDecoder('utf-8', {fatal: true})
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+  const key = encoder.encode(flags.key)
 
-  // @big_o {"function":"demo.start.refresh","id":"message_change","n":"UTF-8 message bytes","work":"bytes encoded and verified","model":"O(n)"}
-  function refresh() {
-    try {
-      const bytes = encoder.encode(message.value)
-      memory.set(bytes)
+  // Elm requests selection only after an explicit preset, mode switch or
+  // reset. Never interrupt an ongoing drag, touch keyboard or fragment jump.
+  editorFocus.subscribe(({ action, offset }) => {
+    if (!Number.isSafeInteger(offset) || offset < 0) return
+    requestAnimationFrame(() => {
+      const field = document.getElementById('message')
+      if (!field || field.disabled) return
+      if (action === 'reset') {
+        field.scrollTop = 0
+        return
+      }
+      if (action === 'start' && (location.hash || document.activeElement !== document.body)) return
+      if (action === 'switch') field.scrollIntoView({ block: 'nearest' })
+      if (innerWidth < 800 || navigator.maxTouchPoints) return
+      if (action === 'select') field.setSelectionRange(offset, offset + 1)
+      field.focus({ preventScroll: true })
+    })
+  })
+
+  // @big_o {"function":"demo.bridge","id":"wasm_request","n":"input bytes","work":"bytes copied and checked","model":"O(n)"}
+  function bridge(api, memory, { id, operation, text }) {
+    if (!Number.isSafeInteger(id) || id < 1 || typeof text !== 'string' || text.length > memory.length)
+      throw Error('Invalid request')
+    const bytes = encoder.encode(text)
+    memory.set(bytes)
+    const reply = { id, bytes: bytes.length }
+    if (operation === 'encode') {
       const size = api.encode(bytes.length)
-      if (size < 0) throw Error('Encoding failed')
-      const data = decoder.decode(memory.subarray(0, size))
-      const text = JSON.stringify({...fixture, data})
-      const wire = fold.checked ? text.replace(/.{32}(?=.)/gu, '$&\r\n') : text
-      const input = encoder.encode(wire)
-      memory.set(input)
-      memory.set(key, input.length)
-      const valid = api.verify(input.length, key.length) === 1
-      envelope.textContent = wire
-      byId('count').textContent = bytes.length + (bytes.length === 1 ? ' byte' : ' bytes')
-      byId('result').dataset.state = valid ? 'valid' : 'invalid'
-      byId('status').textContent = valid ? 'Signature valid' : 'Signature rejected'
-      byId('explanation').textContent = valid
-        ? fold.checked ? 'Line breaks changed the envelope. The signed bytes still match.' : 'The message matches the signature under the public test key.'
-        : 'The signed bytes changed. Sigil would return no payload to your application.'
-    } catch {
-      fallback()
+      if (size < 0 || size > memory.length) throw Error('Encoding failed')
+      return { ...reply, kind: 'encoded', data: decoder.decode(memory.subarray(0, size)) }
     }
+    if (operation !== 'verify') throw Error('Unknown operation')
+    memory.set(key, bytes.length)
+    const size = api.inspect(bytes.length, key.length)
+    if (size === -65) return { ...reply, kind: 'malformed' }
+    if (size === -1) return { ...reply, kind: 'rejected' }
+    if (size < 0 || size > bytes.length) throw Error('Verification failed')
+    return { ...reply, kind: 'verified', payload: decoder.decode(memory.subarray(0, size)) }
   }
-  for (const control of controls) control.disabled = false
-  message.value = original
-  fold.checked = false
-  message.oninput = fold.onchange = refresh
-  edit.onclick = () => {
-    message.value = original.replace('max_major = "1"', 'max_major = "2"')
-    refresh()
-    const offset = message.value.indexOf('"2"') + 1
-    message.setSelectionRange(offset, offset + 1)
-    if (desktop()) message.focus({preventScroll:true})
+
+  // @big_o {"function":"demo.boot","id":"wasm_load","n":"module bytes","work":"base64 characters decoded","model":"O(n)"}
+  async function boot() {
+    const wasm = Uint8Array.from(atob(document.getElementById('wasm').textContent), (c) => c.charCodeAt(0))
+    const { instance } = await WebAssembly.instantiate(wasm, {})
+    const api = instance.exports
+    const memory = new Uint8Array(api.memory.buffer, api.buffer(), api.capacity())
+    request.subscribe((input) => {
+      let answer
+      try {
+        answer = bridge(api, memory, input)
+      } catch {
+        answer = { id: input?.id, kind: 'failed' }
+      }
+      response.send(answer)
+    })
+    response.send({ kind: 'ready' })
   }
-  reset.onclick = () => {
-    message.value = original
-    fold.checked = false
-    message.scrollTop = 0
-    refresh()
-  }
-  refresh()
-  if (!location.hash && desktop())
-    message.focus({preventScroll:true})
-}
-start().catch(fallback)
+
+  boot().catch(() => response.send({ kind: 'unavailable' }))
+})()

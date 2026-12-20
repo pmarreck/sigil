@@ -51,3 +51,6 @@ stress-runs/
 
 # session handoff docs (skill: handoff)
 HANDOFF*
+
+# Local Elm editor caches
+elm-stuff/

@@ -27,10 +27,22 @@ export fn encode(len: usize) i32 {
 
 // @big_o {"function":"verifier.verify","id":"demo_verify","n":"envelope and public key bytes","work":"bytes decoded","model":"O(n)"}
 export fn verify(len: usize, key_len: usize) i32 {
-    if (len > input.len or key_len > input.len - len) return 0;
+    return @intFromBool(inspect(len, key_len) >= 0);
+}
+
+// Return authenticated bytes in the shared buffer. A negative result carries
+// no payload. -1 and -65 match the native CLI, -2 is an adapter failure.
+// @big_o {"function":"verifier.inspect","id":"demo_inspect","n":"envelope and public key bytes","work":"bytes verified","model":"O(n)"}
+export fn inspect(len: usize, key_len: usize) i32 {
+    if (len > input.len or key_len > input.len - len) return -2;
     var arena = std.heap.FixedBufferAllocator.init(&scratch);
     const alloc = arena.allocator();
-    const key = sigil.publicKeyFromText(alloc, input[len..][0..key_len]) catch return 0;
-    _ = sigil.verifyEnvelope(alloc, input[0..len], &key) catch return 0;
-    return 1;
+    const key = sigil.publicKeyFromText(alloc, input[len..][0..key_len]) catch return -2;
+    const payload = sigil.verifyEnvelope(alloc, input[0..len], &key) catch |err| return switch (err) {
+        error.BadSignature, error.MalformedSignature => -1,
+        error.OutOfMemory, error.BadPublicKey => -2,
+        error.MalformedJson, error.MissingField, error.UnsupportedSigType, error.MalformedEncoding, error.BadSignatureLength => -65,
+    };
+    @memcpy(input[0..payload.len], payload);
+    return @intCast(payload.len);
 }

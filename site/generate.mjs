@@ -7,7 +7,7 @@ import {join} from 'node:path'
 const read = path => readFileSync(path, 'utf8')
 // @big_o {"function":"generate.escape","id":"escape_html","n":"source characters","work":"characters escaped","model":"O(n)"}
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const [out, wasm, pbLicense] = process.argv.slice(2)
+const [out, wasm, pbLicense, elm] = process.argv.slice(2)
 const md = read('README.md')
 const lead = md.split('\n\n')[2].replaceAll('\n',' ')
 const description = md.split('\n\n').find(p => p.startsWith('[Printable-binary]'))
@@ -43,6 +43,10 @@ writeFileSync('preview.svg',`<svg xmlns="http://www.w3.org/2000/svg" width="1200
 <text x="80" y="520" font-size="28" fill="#c3dbe8">Offline verification  /  Ed25519</text></g>
 <g transform="translate(938 315) scale(2.05)">${seal.replace(/<path id="cross"[^>]+>/,'').replace('currentColor','#c5f7da')}</g></svg>`)
 const repo = 'https://github.com/pmarreck/sigil'
+// @big_o {"function":"generate.svg","id":"seal_asset","n":"SVG bytes","work":"bytes encoded","model":"O(n)"}
+const svg = markup => 'data:image/svg+xml;base64,'+Buffer.from(markup).toString('base64')
+// @big_o {"function":"generate.stamp","id":"seal_color","n":"SVG characters","work":"characters replaced","model":"O(n)"}
+const stamp = (paths,color) => svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200">${paths.replace('currentColor',color)}</svg>`)
 const parts = {
   TITLE:'Sigil · Verify a signed message offline',
   ALT:'Sigil. Change a byte. Check the seal. A green verification seal.',
@@ -51,8 +55,11 @@ const parts = {
   LEAD:escape(lead).replaceAll('"','&quot;'),
   PBURL:pbUrl, WIRE:escape(wire).replaceAll('`','').replaceAll('**',''),
   KEY:escape(key), ENVELOPE:escape(envelope), MESSAGE:escape(run.stdout), CONSOLE:escape(example),
-  SEAL:seal.replaceAll('\n',''), ICON:icon,
-  LICENSE:escape(['LICENSE',pbLicense,'site/Zig-LICENSE'].map(read).join('\n')),
+  GOOD:stamp(seal.replace(/<path id="cross"[^>]+>/,''),'#00654c'),
+  BAD:stamp(seal.replace(/<path id="check"[^>]+>/,''),'#982e22'),
+  MARK:svg(icon),
+  LICENSE:escape(['LICENSE',pbLicense,'site/Zig-LICENSE',join(elm,'licenses.txt')].map(read).join('\n')),
+  ELM:read(join(elm,'elm.js')).replace(/<\/script/gi,'<\\/script'),
   WASM:readFileSync(wasm).toString('base64'), SCRIPT:read('site/demo.js')
 }
 const html = read('site/page.html').replace(/@@([A-Z]+)@@/g,(_,k)=>{

@@ -325,13 +325,15 @@
           export HOME=$TMPDIR
           mkdir -p "$out"
           zig build-exe -target wasm32-freestanding -O ReleaseSmall -fno-entry \
-            --export=buffer --export=capacity --export=encode --export=verify \
+            --export=buffer --export=capacity --export=encode --export=verify --export=inspect \
             --dep sigil --dep printable_binary -Mroot=${./site/verifier.zig} \
             --dep printable_binary -Msigil=${./src}/lib.zig \
             --dep character_map.txt -Mprintable_binary=${printable-binary}/src/zig/printable_binary.zig \
             -Mcharacter_map.txt=${printable-binary}/character_map.txt \
             -femit-bin="$out/verify.wasm"
         '';
+
+        packages.readme-elm = import ./site/default.nix { inherit pkgs; };
 
         # Embed the checked public example and the real verifier in one file.
         # Node runs the browser module at build time. resvg rasterizes just
@@ -343,7 +345,7 @@
           ln -s ${./LICENSE} LICENSE
           ln -s ${./site} site
           mkdir "$out"
-          node site/generate.mjs "$out" ${self.packages.${system}.readme-wasm}/verify.wasm ${printable-binary}/LICENSE
+          node site/generate.mjs "$out" ${self.packages.${system}.readme-wasm}/verify.wasm ${printable-binary}/LICENSE ${self.packages.${system}.readme-elm}
           resvg --skip-system-fonts --width 180 icon.svg "$out/icon.png"
           resvg --skip-system-fonts --use-fonts-dir ${pkgs.dejavu_fonts}/share/fonts/truetype preview.svg "$out/preview.png"
           node site/check.mjs "$out"
@@ -601,6 +603,8 @@
         # silently skips.
         checks = {
           build = self.packages.${system}.default;
+          elm = self.packages.${system}.readme-elm;
+          readme = self.packages.${system}.readme;
 
           # The Zig unit tests, judged from the recorded run (see
           # zig-unit-test-results) so flake check fails on a failing test
